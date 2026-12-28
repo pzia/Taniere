@@ -406,8 +406,6 @@ export function App() {
         filters.candidates_only !== false,
       )
     : null;
-  const filterKey = JSON.stringify(filters);
-
   return (
     <div className="app-shell">
       <header className="app-header">
@@ -478,6 +476,17 @@ export function App() {
         </p>
       )}
 
+      <FilterBar
+        filters={filters}
+        destinations={destinations}
+        statuses={statuses}
+        definitions={definitions}
+        savedFilters={savedFilters}
+        hidden={activeView === "settings"}
+        mobile={mobileViewport}
+        onApply={applyFilters}
+        onSave={saveFilter}
+      />
       {activeView === "settings" ? (
         <SettingsPanel
           statuses={statuses}
@@ -489,16 +498,6 @@ export function App() {
         />
       ) : (
         <>
-          <FilterBar
-            key={filterKey}
-            filters={filters}
-            destinations={destinations}
-            statuses={statuses}
-            definitions={definitions}
-            savedFilters={savedFilters}
-            onApply={applyFilters}
-            onSave={saveFilter}
-          />
           {loading && <p role="status">Actualisation du résultat partagé…</p>}
           {emptyKind && !loading && (
             <EmptyResults

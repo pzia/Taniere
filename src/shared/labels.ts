@@ -93,3 +93,12 @@ export const metadataTypeLabels: Record<MetadataType, string> = {
   date: "Date",
   enum: "Liste de valeurs",
 };
+
+const metadataLabels: Record<string, string> = {
+  "storage.cellar": "Cave",
+  "bathroom.type": "Type de salle de bains",
+};
+
+export function metadataLabel(key: string): string {
+  return metadataLabels[key] ?? key.replaceAll(".", " · ");
+}
