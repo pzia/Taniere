@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import {
   ApiError,
@@ -28,6 +28,7 @@ import {
   saveViewPreference,
 } from "./preferences";
 import type { ViewMode } from "./preferences";
+import { resolvePropertyPermalink } from "./shared/permalink";
 import { emptyResultKind } from "./shared/ux";
 import type {
   Destination,
@@ -78,6 +79,7 @@ export function App() {
   const [notice, setNotice] = useState("");
   const [showCreate, setShowCreate] = useState(false);
   const [showExport, setShowExport] = useState(false);
+  const permalinkHandled = useRef(false);
 
   const loadProperties = useCallback(async (next: PropertyFilters) => {
     setLoading(true);
@@ -161,6 +163,7 @@ export function App() {
 
   useEffect(() => {
     const unauthorized = () => {
+      permalinkHandled.current = false;
       setAuthenticated(false);
       setProperties([]);
       setAllProperties([]);
@@ -215,6 +218,29 @@ export function App() {
       setError(errorMessage(caught));
     }
   }, []);
+
+  useEffect(() => {
+    if (!authenticated || !allPropertiesLoaded || permalinkHandled.current)
+      return;
+    const resolution = resolvePropertyPermalink(
+      window.location.search,
+      allProperties,
+    );
+    permalinkHandled.current = true;
+    if (resolution.status === "none") return;
+    if (resolution.status === "invalid") {
+      setError("Le permalien Tanière est invalide.");
+      return;
+    }
+    if (resolution.status === "unknown") {
+      setError(
+        `Le bien #${resolution.numericId} du permalien est introuvable.`,
+      );
+      return;
+    }
+    setActivePropertyId(resolution.property.id);
+    void openProperty(resolution.property.id);
+  }, [authenticated, allProperties, allPropertiesLoaded, openProperty]);
 
   const propertyChanged = useCallback(
     async (property: PropertyDetail) => {
@@ -298,6 +324,7 @@ export function App() {
     try {
       await logout();
     } finally {
+      permalinkHandled.current = false;
       setAuthenticated(false);
       setProperties([]);
       setAllProperties([]);
@@ -611,6 +638,7 @@ export function App() {
       {showExport && (
         <ExportDialog
           properties={properties}
+          origin={window.location.origin}
           emptyKind={emptyKind}
           onEmptyAction={() => {
             setShowExport(false);

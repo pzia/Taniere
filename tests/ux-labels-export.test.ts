@@ -195,15 +195,14 @@ describe("action export adaptée au navigateur", () => {
     const markup = renderToStaticMarkup(
       createElement(ExportDialog, { properties: [], onClose: () => undefined }),
     );
-    expect(markup).not.toContain("Envoyer vers");
+    expect(markup).not.toContain(">Envoyer vers…</button>");
     expect(markup).toContain("Copier");
     expect(markup).toMatch(
       /<button type="button" class="primary"[^>]*>Télécharger biens.txt<\/button>/,
     );
     expect(markup).toContain("Les adresses seront visibles");
-    expect(markup).toContain(
-      "notes, commentaires, métadonnées et URL sont exclus",
-    );
+    expect(markup).toContain("métadonnées personnalisées sont exclus");
+    expect(markup).toContain("fichier standard");
   });
 
   it("privilégie la copie si elle est disponible sans partage", () => {
@@ -213,7 +212,7 @@ describe("action export adaptée au navigateur", () => {
     const markup = renderToStaticMarkup(
       createElement(ExportDialog, { properties: [], onClose: () => undefined }),
     );
-    expect(markup).not.toContain("Envoyer vers");
+    expect(markup).not.toContain(">Envoyer vers…</button>");
     expect(markup).toMatch(
       /<button type="button" class="primary"[^>]*>Copier<\/button>/,
     );
