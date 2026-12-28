@@ -16,6 +16,14 @@ Une métadonnée ne reçoit une valeur que si sa définition est `active`. `set_
 
 Le service applique une blacklist intégrée aux destinations locales, privées, de métadonnées et sensibles, impose HTTPS et contrôle chaque redirection, avec timeouts et limites de taille. `LISTING_PHOTO_BLOCKED_DOMAINS` ajoute des domaines à bloquer ; ce n’est pas une whitelist. L’ajout direct `add_property_photo` ne valide toujours pas le MIME, la taille ou la disponibilité distante de l’image.
 
+## Comparables de ventes DVF
+
+`get_property_comparables` retourne les ventes conclues DVF géolocalisées les plus proches, de 3 à 10 résultats (5 par défaut), avec score sur 100, sous-scores, poids, distance approximative, prix, surface et origine, livraison, URL officielle, avertissements et confiance. Une localisation courante est obligatoire. Le prix est désactivé par défaut pour éviter un biais circulaire ; les six poids totalisent 100 et les critères actifs sont normalisés. Les distances utilisent les centres de parcelle, jamais une précision d’adresse inventée.
+
+La lecture utilise le cache de résultat ou calcule s’il est absent ; ouvrir simplement `get_property` ne déclenche aucun appel DVF. `recompute_property_comparables` exige une approbation utilisateur explicite, la `version` lue, `force_recalc = true` et une `idempotency_key`. `refresh_extract = true` renouvelle aussi l’extrait brut ; à `false`, un extrait encore valide est réutilisé après vérification des métadonnées de livraison. Même clé et même corps : rejeu sans réseau ; corps différent : conflit.
+
+Seuls les hosts officiels `www.data.gouv.fr` et `tabular-api.data.gouv.fr` sont autorisés, sans URL arbitraire ni redirection suivie. La découverte dynamique du dataset détecte les nouveaux identifiants et millésimes à chaque calcul, sans figer le catalogue initial. Les extraits JSON filtrés sont bornés, chunkés dans D1 et protégés par un verrou anti-calcul simultané ; les anciens chunks de la même zone/filtres et les extraits expirés sont purgés après renouvellement. Les mutations multi-lots sont regroupées par `resource_id`, `id_mutation` et `numero_disposition` ; une valeur foncière répétée n’est comptée qu’une fois. Les surfaces Carrez ne sont pas mélangées aux surfaces réelles bâties. Moins de trois candidats produit un avertissement, jamais un complément artificiel. Sources : DGFiP/data.gouv.fr, Licence Ouverte 2.0 ; les détails restent authentifiés et non indexés.
+
 ## Catalogue d’actions métiers
 
 `list_business_actions` lit le catalogue D1 à chaque appel : une action activée dans `Configuration > Actions métiers` est donc visible sans nouveau déploiement. Chaque action possède une clé stable, une cible `property` ou `global`, un schéma JSON de paramètres, une version et un état actif/inactif. Le schéma accepte un sous-ensemble strict d’objets, scalaires et tableaux ; les clés inconnues, le code, les URLs d’exécution, les secrets et les permissions sont refusés.

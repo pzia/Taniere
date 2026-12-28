@@ -2,7 +2,7 @@
 
 Application web mono-utilisateur, adaptive et installable pour rechercher des biens immobiliers à Paris, les comparer et suivre leurs temps de trajet. React/TypeScript/Vite/Leaflet côté client ; Worker Cloudflare, D1, Queues et Durable Object côté serveur ; serveur MCP Streamable HTTP pour Vibe.
 
-La [spécification initiale](docs/specifications/recherche-immobiliere-paris.md) est conservée comme archive historique 0.7. Le contrat applicable est API/docs 1.9.0 : l’[addendum du 28 décembre 2026](docs/specifications/addendum-2026-12-28.md) consolide les chambres incertaines, les valeurs sourcées, le salon, les doublons, le compte initial, la mobilité PRIM Navitia et le déploiement local ; il prévaut en cas de contradiction. La [procédure de déploiement](docs/deployment.md) décrit les commandes à exécuter depuis le poste utilisateur.
+La [spécification initiale](docs/specifications/recherche-immobiliere-paris.md) est conservée comme archive historique 0.7. Le contrat applicable est API/docs 1.10.0 : l’[addendum du 28 décembre 2026](docs/specifications/addendum-2026-12-28.md) consolide les chambres incertaines, les valeurs sourcées, le salon, les doublons, le compte initial, la mobilité PRIM Navitia et le déploiement local ; il prévaut en cas de contradiction. La [procédure de déploiement](docs/deployment.md) décrit les commandes à exécuter depuis le poste utilisateur.
 
 ## Fonctionnalités
 
@@ -22,6 +22,7 @@ La [spécification initiale](docs/specifications/recherche-immobiliere-paris.md)
 - Catalogue d’actions déclaratives personnalisé dans D1, propositions MCP idempotentes et revue utilisateur avant toute exécution allowlistée.
 - Création, modification et activation de définitions d’actions via propositions MCP relues dans l’UI, avec conflits de version, audit avant/après et exécuteur allowlisté non modifiable par l’agent.
 - Recalcul des temps de trajet via `recompute_travel_times` dans le MCP, après approbation explicite et sans dupliquer les tâches actives ni les estimations valides.
+- Comparables de ventes DVF géolocalisées dans l’onglet « Comparables » et via `get_property_comparables` / `recompute_property_comparables`, avec score explicable sur 100, prix facultatif désactivé par défaut, déduplication multi-lots, caches brut/résultat, historique et sources Licence Ouverte 2.0.
 - Création atomique du compte à la première connexion, sessions PBKDF2/CSRF et secrets MCP hashés avec rotation.
 - PRIM est le fournisseur unique : géocodage et trajets via `/marketplace/v2/navitia`, en horaires `base_schedule`, avec token chiffré et cache partitionné. Les trajets visent le prochain jour ouvré français à 08:00, hors jours fériés, et ne sont recalculés que sur demande explicite. BAN/MOTIS est conservé uniquement comme adaptateur historique inactif.
 - PWA avec service worker limité au socle statique ; `/api/*` et `/mcp` restent réseau uniquement.
@@ -51,7 +52,7 @@ npm run secret:mcp
 npm run secret:mcp:store
 ```
 
-Ouvrir vous-même `.mcp-secret.json` pour copier le secret dans le connecteur Vibe ; ne le collez pas dans une conversation. L’URL locale est `http://127.0.0.1:8787/mcp`, avec `Authorization: Bearer <secret>`. L’outil `get_agent_documentation` documente les 29 outils et les sept chapitres du guide.
+Ouvrir vous-même `.mcp-secret.json` pour copier le secret dans le connecteur Vibe ; ne le collez pas dans une conversation. L’URL locale est `http://127.0.0.1:8787/mcp`, avec `Authorization: Bearer <secret>`. L’outil `get_agent_documentation` documente les 31 outils et les sept chapitres du guide.
 
 ## Vérifications
 
@@ -67,7 +68,7 @@ npm run db:migrate:local
 npm run build
 ```
 
-Les tests utilisent un vrai D1 Miniflare jetable et des réponses PRIM simulées ; les adaptateurs historiques BAN/MOTIS sont testés séparément. Ils couvrent aussi la syntaxe et l’aide des scripts sans appel Cloudflare. La CI ne dépend d’aucun service externe ; elle ne remplace pas la recette PRIM/Vibe/Android sur l’infrastructure HTTPS cible.
+Les tests utilisent un vrai D1 Miniflare jetable et des réponses PRIM/DVF simulées ; les adaptateurs historiques BAN/MOTIS sont testés séparément. Ils couvrent aussi la syntaxe et l’aide des scripts sans appel Cloudflare. La CI ne dépend d’aucun service externe ; elle ne remplace pas la recette PRIM/Vibe/Android sur l’infrastructure HTTPS cible.
 
 ## Bootstrap Cloudflare depuis votre poste
 
@@ -109,4 +110,5 @@ La procédure complète, les fichiers locaux et le smoke authentifié optionnel 
 - Recette PRIM réelle en préproduction avec le token utilisateur : géocodage, multimodal Navitia et quotas ; valider séparément la marche seule avant de passer `PRIM_WALK_VERIFIED` à `true`.
 - Connecteur MCP personnalisé validé dans Vibe Work web et sur Android dans #7.
 - Installation PWA Chrome Android et recette du nouveau partage ciblé sur appareils réels. Le raccourci Firefox, le partage natif, l’annulation, la copie, le téléchargement, le hors ligne et la déconnexion ont été validés dans #6 ; la simulation sans Web Share API est écartée par décision utilisateur.
+- Recette DVF réelle en préproduction sur un bien disposant d’une localisation : livraisons disponibles, taille des extraits, quotas TabularAPI, pertinence des comparables et attribution Licence Ouverte 2.0. Les appels restent manuels et les tests CI simulés.
 - Alertes Cloudflare, application de la rétention des exports locaux et protections de la branche `main`. La restauration D1 jetable est documentée dans [`docs/restore-d1.md`](docs/restore-d1.md), avec sa [preuve datée](docs/restore-evidence.md).

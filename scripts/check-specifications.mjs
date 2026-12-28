@@ -9,29 +9,65 @@ const [initial, addendum, readme, deployment] = await Promise.all([
 ]);
 
 const required = [
-  [initial, "**Version :** 0.7 — archive historique", "statut historique de la spécification initiale"],
-  [initial, "## Contrat applicable — API/docs 1.9.0", "contrat courant 1.9.0"],
+  [
+    initial,
+    "**Version :** 0.7 — archive historique",
+    "statut historique de la spécification initiale",
+  ],
+  [
+    initial,
+    "## Contrat applicable — API/docs 1.10.0",
+    "contrat courant 1.10.0",
+  ],
   [initial, "`bedrooms` est nullable", "chambres nullable"],
   [initial, "`listing_observations`", "observations sourcées"],
   [initial, "non destructive", "fusions non destructives"],
-  [initial, "GitHub Actions exécute uniquement la CI en lecture seule", "absence de déploiement GitHub Actions"],
+  [
+    initial,
+    "GitHub Actions exécute uniquement la CI en lecture seule",
+    "absence de déploiement GitHub Actions",
+  ],
   [addendum, "`bedrooms` est nullable", "règle des chambres dans l’addendum"],
   [addendum, "`property_merge_proposals`", "règle des fusions dans l’addendum"],
-  [addendum, "## 13. Partage ciblé et permaliens", "partage ciblé dans l’addendum"],
-  [addendum, "## 14. Administration proposée des actions métiers", "administration proposée des actions dans l’addendum"],
-  [addendum, "## 15. Détection des photos d’annonces", "détection des photos d’annonces dans l’addendum"],
+  [
+    addendum,
+    "## 13. Partage ciblé et permaliens",
+    "partage ciblé dans l’addendum",
+  ],
+  [
+    addendum,
+    "## 14. Administration proposée des actions métiers",
+    "administration proposée des actions dans l’addendum",
+  ],
+  [
+    addendum,
+    "## 15. Détection des photos d’annonces",
+    "détection des photos d’annonces dans l’addendum",
+  ],
   [addendum, "## 16. Jour ouvré à 08:00", "jour ouvré à 08:00 dans l’addendum"],
+  [
+    addendum,
+    "## 17. Comparables de ventes DVF",
+    "comparables DVF dans l’addendum",
+  ],
+  [addendum, "get_property_comparables", "lecture DVF dans l’addendum"],
+  [addendum, "recompute_property_comparables", "recalcul DVF dans l’addendum"],
   [addendum, "businessday_0800_fr", "contexte temporel dans l’addendum"],
   [addendum, "blacklist", "blacklist réseau dans l’addendum"],
   [addendum, "PRIM est le fournisseur unique", "mobilité PRIM dans l’addendum"],
   [addendum, "sans R2", "sauvegardes locales dans l’addendum"],
   [readme, "archive historique 0.7", "lien vers l’archive dans le README"],
-  [readme, "contrat applicable est API/docs 1.9.0", "version courante dans le README"],
+  [
+    readme,
+    "contrat applicable est API/docs 1.10.0",
+    "version courante dans le README",
+  ],
   [deployment, "npm run update:deploy", "commande de mise à jour documentée"],
 ];
 
 for (const [content, marker, label] of required) {
-  if (!content.includes(marker)) throw new Error(`Documentation incomplète : ${label} (${marker})`);
+  if (!content.includes(marker))
+    throw new Error(`Documentation incomplète : ${label} (${marker})`);
 }
 
 for (const [content, link, label] of [
@@ -40,7 +76,10 @@ for (const [content, link, label] of [
   [readme, "docs/specifications/addendum-2026-12-28.md", "addendum"],
   [readme, "docs/deployment.md", "déploiement"],
 ]) {
-  if (!content.includes(link)) throw new Error(`Lien documentaire absent : ${label}`);
+  if (!content.includes(link))
+    throw new Error(`Lien documentaire absent : ${label}`);
 }
 
-console.log("Specifications alignées : archive 0.7, contrat 1.9.0 et liens de déploiement valides.");
+console.log(
+  "Specifications alignées : archive 0.7, contrat 1.10.0 et liens de déploiement valides.",
+);

@@ -125,6 +125,60 @@ const read = (topic: string) =>
 const write = (topic: string) =>
   `Écriture soumise à approbation utilisateur. Lire le guide ${topic} avant usage. Erreurs structurées ; ne jamais transformer une erreur en succès.`;
 
+const dvfProfile = {
+  type: "object",
+  properties: {
+    weights: {
+      type: "object",
+      properties: {
+        distance: { type: "number", minimum: 0, maximum: 100 },
+        surface: { type: "number", minimum: 0, maximum: 100 },
+        rooms: { type: "number", minimum: 0, maximum: 100 },
+        recency: { type: "number", minimum: 0, maximum: 100 },
+        price: { type: "number", minimum: 0, maximum: 100 },
+        characteristics: { type: "number", minimum: 0, maximum: 100 },
+      },
+      required: [
+        "distance",
+        "surface",
+        "rooms",
+        "recency",
+        "price",
+        "characteristics",
+      ],
+      additionalProperties: false,
+    },
+    include_price: {
+      type: "boolean",
+      default: false,
+      description: "Désactivé par défaut pour éviter un biais circulaire",
+    },
+    max_distance_m: { type: "integer", minimum: 500, maximum: 20_000 },
+    period_months: { type: "integer", minimum: 12, maximum: 60 },
+    local_type: {
+      type: "integer",
+      enum: [1, 2],
+      description:
+        "1 = maison, 2 = appartement ; une métadonnée métier explicite prévaut",
+    },
+  },
+  required: [
+    "weights",
+    "include_price",
+    "max_distance_m",
+    "period_months",
+    "local_type",
+  ],
+  additionalProperties: false,
+  description: "La somme des six poids doit valoir 100",
+};
+const dvfLimit = {
+  type: "integer",
+  minimum: 3,
+  maximum: 10,
+  default: 5,
+};
+
 const businessDefinitionFields = {
   key: { type: "string", minLength: 1, maxLength: 120 },
   name: { type: "string", minLength: 1, maxLength: 120 },
@@ -276,6 +330,34 @@ export const MCP_TOOL_DEFINITIONS: McpToolDefinition[] = [
           default: DEFAULT_TRAVEL_CONTEXT,
         },
       },
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "get_property_comparables",
+    description: `${read("properties")} Retourne les ventes DVF comparables, scores, sources, confiance et état du cache. Calcule uniquement si le cache est absent ; la simple lecture d’un bien ne déclenche aucun appel DVF.`,
+    inputSchema: {
+      type: "object",
+      properties: { id, limit: dvfLimit, profile: dvfProfile },
+      required: ["id"],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "recompute_property_comparables",
+    description: `${write("properties")} Recalcul DVF soumis à approbation utilisateur explicite car il interroge des sources externes. Exige la version lue du bien, force_recalc=true et une clé d’idempotence. refresh_extract renouvelle aussi l’extrait brut ; sinon un extrait valide est réutilisé.`,
+    inputSchema: {
+      type: "object",
+      properties: {
+        id,
+        version,
+        limit: dvfLimit,
+        profile: dvfProfile,
+        force_recalc: { type: "boolean", const: true },
+        refresh_extract: { type: "boolean", default: false },
+        idempotency_key: { type: "string", minLength: 8, maxLength: 200 },
+      },
+      required: ["id", "version", "force_recalc", "idempotency_key"],
       additionalProperties: false,
     },
   },

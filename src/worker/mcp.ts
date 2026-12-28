@@ -8,12 +8,17 @@ import {
   businessActionProposalSchema,
 } from "../shared/business-actions";
 import { DEFAULT_TRAVEL_CONTEXT } from "../shared/travel-context";
+import {
+  dvfComparablesGetSchema,
+  dvfComparablesRecomputeSchema,
+} from "../shared/dvf-comparables";
 import { AddressEnrichmentService } from "./address-enrichment";
 import { AGENT_DOCS, AGENT_DOCS_UPDATED_AT } from "./generated/agent-docs";
 import type { AgentDocTopic } from "./generated/agent-docs";
 import { AuthService } from "./auth";
 import { BusinessActionDefinitionService } from "./business-action-definitions";
 import { BusinessActionService } from "./business-actions";
+import { DvfComparableService, dvfServiceOptions } from "./dvf-comparables";
 import { DomainError, ValidationError } from "./errors";
 import { json, parseWithSchema, readJson } from "./http";
 import { ListingPhotoDetectionService } from "./listing-photo-detection";
@@ -115,6 +120,11 @@ async function callTool(
       blockedDomains: parseBlockedDomains(env.LISTING_PHOTO_BLOCKED_DOMAINS),
     },
   );
+  const dvfComparables = new DvfComparableService(
+    env.DB,
+    repository,
+    dvfServiceOptions(env),
+  );
   switch (name) {
     case "get_agent_documentation": {
       const { topic } = parseWithSchema(
@@ -207,6 +217,38 @@ async function callTool(
       );
       return withDocs(
         { jobs: await repository.recomputeTravel(contextKey) },
+        env,
+      );
+    }
+    case "get_property_comparables": {
+      const { id, ...body } = args;
+      const propertyId = parseWithSchema(id, z.string().uuid());
+      const input = parseWithSchema(body, dvfComparablesGetSchema);
+      return withDocs(
+        {
+          result: await dvfComparables.get({ propertyId, ...input }, "agent"),
+        },
+        env,
+      );
+    }
+    case "recompute_property_comparables": {
+      const { id, ...body } = args;
+      const propertyId = parseWithSchema(id, z.string().uuid());
+      const input = parseWithSchema(body, dvfComparablesRecomputeSchema);
+      return withDocs(
+        {
+          result: await dvfComparables.recompute(
+            {
+              propertyId,
+              limit: input.limit,
+              profile: input.profile,
+              version: input.version,
+              refreshExtract: input.refresh_extract,
+              idempotencyKey: input.idempotency_key,
+            },
+            "agent",
+          ),
+        },
         env,
       );
     }
