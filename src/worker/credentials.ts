@@ -118,9 +118,19 @@ export class CredentialService {
     }
   }
 
-  async getPrimApiKey(): Promise<string | null> {
+  async getPrimApiKeyRecord(): Promise<{
+    apiKey: string;
+    source: "encrypted_credentials" | "environment";
+  } | null> {
     const stored = await this.decryptPrimApiKey();
-    return stored ?? this.env.PRIM_API_KEY ?? null;
+    if (stored) return { apiKey: stored, source: "encrypted_credentials" };
+    return this.env.PRIM_API_KEY
+      ? { apiKey: this.env.PRIM_API_KEY, source: "environment" }
+      : null;
+  }
+
+  async getPrimApiKey(): Promise<string | null> {
+    return (await this.getPrimApiKeyRecord())?.apiKey ?? null;
   }
 
   async hasPrimApiKey(): Promise<boolean> {

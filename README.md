@@ -95,7 +95,7 @@ npm run update:deploy
 
 La commande effectue `git pull --ff-only`, relais vers les nouveaux scripts si nécessaire, `npm ci`, tous les contrôles, un export D1 local dans `.cloudflare/backups/`, les migrations non destructives, le déploiement et le smoke test de préproduction, puis demande confirmation pour recommencer en production. Seul un échec du smoke déclenche un rollback Worker ; une migration D1 n’est jamais annulée automatiquement.
 
-La procédure complète, les fichiers locaux et le smoke authentifié optionnel sont dans [`docs/deployment.md`](docs/deployment.md). GitHub Actions exécute uniquement la CI ; aucun workflow de fusion ou de déploiement Cloudflare n’est conservé.
+La procédure complète, les fichiers locaux et le smoke authentifié optionnel sont dans [`docs/deployment.md`](docs/deployment.md). GitHub Actions exécute uniquement la CI ; aucun workflow de fusion ou de déploiement Cloudflare n’est conservé. Pour un 403 PRIM, suivre le [diagnostic assaini](docs/prim-diagnostics.md), sans copier de secret dans les journaux ou les tickets.
 
 ## Limites à recetter avant production
 
