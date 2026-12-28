@@ -18,6 +18,7 @@ import {
   metadataDefinitionSchema,
   metadataValueSchema,
   photoCreateSchema,
+  photoSelectionSchema,
   propertyCreateSchema,
   propertyFiltersSchema,
   propertyUpdateSchema,
@@ -294,6 +295,13 @@ export async function handleApi(
         { property: await repository.addPhoto(propertyId, input) },
         201,
       );
+    }
+    if (action === "photo-selection" && parts.length === 4) {
+      method(request, "PATCH");
+      const input = await readValidated(request, photoSelectionSchema);
+      return json({
+        property: await repository.selectPhoto(propertyId, input),
+      });
     }
     if (action === "listing-observations" && parts.length === 4) {
       if (request.method === "GET") {

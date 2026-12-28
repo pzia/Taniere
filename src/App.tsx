@@ -68,6 +68,7 @@ export function App() {
   const [jobs, setJobs] = useState<TravelJob[]>([]);
   const [filters, setFilters] = useState<PropertyFilters>(DEFAULT_FILTERS);
   const [selected, setSelected] = useState<PropertyDetail | null>(null);
+  const [activePropertyId, setActivePropertyId] = useState<string | null>(null);
   const [mobileViewport, setMobileViewport] = useState(isMobileViewport);
   const [view, setView] = useState<ViewMode>(
     () => loadPreferences(mobileViewport).view,
@@ -165,6 +166,7 @@ export function App() {
       setAllProperties([]);
       setAllPropertiesLoaded(false);
       setSelected(null);
+      setActivePropertyId(null);
       setDestinations([]);
       setSavedFilters([]);
       setJobs([]);
@@ -193,11 +195,16 @@ export function App() {
   const activeView = normalizeViewForViewport(view, mobileViewport);
 
   const applyFilters = (next: PropertyFilters) => {
+    setActivePropertyId(null);
     setFilters(next);
     void loadProperties(next);
   };
 
-  const openProperty = async (id: string) => {
+  const selectProperty = useCallback((id: string) => {
+    setActivePropertyId(id);
+  }, []);
+
+  const openProperty = useCallback(async (id: string) => {
     setError("");
     try {
       const result = await api<{ property: PropertyDetail }>(
@@ -207,7 +214,7 @@ export function App() {
     } catch (caught) {
       setError(errorMessage(caught));
     }
-  };
+  }, []);
 
   const propertyChanged = useCallback(
     async (property: PropertyDetail) => {
@@ -239,6 +246,7 @@ export function App() {
 
   const saveFilter = async (name: string, next: PropertyFilters) => {
     setError("");
+    setActivePropertyId(null);
     setFilters(next);
     await loadProperties(next);
     try {
@@ -295,6 +303,7 @@ export function App() {
       setAllProperties([]);
       setAllPropertiesLoaded(false);
       setSelected(null);
+      setActivePropertyId(null);
       setStatuses([]);
       setDefinitions([]);
       setDestinations([]);
@@ -516,6 +525,8 @@ export function App() {
                           <PropertyCard
                             key={property.id}
                             property={property}
+                            selected={activePropertyId === property.id}
+                            onSelect={selectProperty}
                             onOpen={openProperty}
                           />
                         ))}
@@ -532,6 +543,8 @@ export function App() {
                           <PropertyCard
                             key={property.id}
                             property={property}
+                            selected={activePropertyId === property.id}
+                            onSelect={selectProperty}
                             onOpen={openProperty}
                           />
                         ))}
@@ -544,6 +557,10 @@ export function App() {
                 <PropertyMap
                   properties={properties}
                   destinations={destinations}
+                  statuses={statuses}
+                  selectedId={activePropertyId}
+                  onSelect={selectProperty}
+                  onOpen={openProperty}
                 />
               )}
             </div>
@@ -584,6 +601,7 @@ export function App() {
       )}
       {selected && (
         <PropertyEditor
+          key={selected.id}
           property={selected}
           statuses={statuses}
           definitions={definitions}

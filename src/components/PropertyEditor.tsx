@@ -14,6 +14,8 @@ import { LocationPanel } from "./LocationPanel";
 import { MergePanel } from "./MergePanel";
 import { Modal } from "./Modal";
 import { PropertyCoreForm } from "./PropertyCoreForm";
+import { PropertySummary } from "./PropertySummary";
+import { StatusBadge } from "./StatusBadge";
 import { Tabs, tabId, tabPanelId } from "./Tabs";
 import type { TabItem } from "./Tabs";
 
@@ -25,7 +27,7 @@ interface PropertyEditorProps {
   onClose: () => void;
 }
 
-type Tab = "general" | "listings" | "location" | "merges";
+type Tab = "summary" | "general" | "listings" | "location" | "merges";
 
 export function PropertyEditor({
   property,
@@ -34,10 +36,11 @@ export function PropertyEditor({
   onChanged,
   onClose,
 }: PropertyEditorProps) {
-  const [tab, setTab] = useState<Tab>("general");
+  const [tab, setTab] = useState<Tab>("summary");
   const tabsId = useId();
   const items: Array<TabItem<Tab>> = [
-    { id: "general", label: "Général" },
+    { id: "summary", label: "Synthèse" },
+    { id: "general", label: "Détails techniques" },
     { id: "listings", label: `Annonces (${property.urls.length})` },
     { id: "location", label: `Localisation (${property.locations.length})` },
     { id: "merges", label: `Doublons (${property.merge_proposals.length})` },
@@ -51,7 +54,10 @@ export function PropertyEditor({
       <header className="modal-header">
         <div>
           <h2 id="property-editor-title">{property.address_label}</h2>
-          <p className="muted">{property.status_label}</p>
+          <StatusBadge
+            label={property.status_label}
+            color={property.status_color}
+          />
           <details className="technical-details">
             <summary>Informations techniques</summary>
             <p>
@@ -83,6 +89,14 @@ export function PropertyEditor({
         aria-labelledby={tabId(tabsId, tab)}
         tabIndex={0}
       >
+        {tab === "summary" && (
+          <PropertySummary
+            key={`summary-${property.id}-${property.version}`}
+            property={property}
+            statuses={statuses}
+            onChanged={onChanged}
+          />
+        )}
         {tab === "general" && (
           <div className="stack-form">
             <PropertyCoreForm

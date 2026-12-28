@@ -8,6 +8,7 @@
 - Diagnostics PRIM assainis et erreurs structurées par catégorie, sans journaliser les secrets ; la recette PRIM réelle reste externe.
 - Catalogue d’actions déclaratives D1, trois outils MCP statiques, propositions idempotentes et revue utilisateur séparée de l’exécution allowlistée.
 - Enrichissement d’adresse idempotent avec preuves UUID et photos utilisateur, 21 outils statiques, localisation agent toujours `proposed` et revue individuelle accepter/corriger/refuser.
+- Synthèse utilisateur par défaut, photo significative additive `cover_photo`, résumés de carte et statuts textuels avec variante de contraste accessible.
 
 ## docs 1.1.0 — API 1.1.0 — 2026-12-28
 

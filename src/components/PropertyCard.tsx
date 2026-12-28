@@ -1,39 +1,62 @@
+import { useEffect, useRef } from "react";
+import { accessibleStatusColor } from "../shared/colors";
+import { bedroomSummary } from "../shared/property-summary";
 import type { Property } from "../shared/types";
+import { StatusBadge } from "./StatusBadge";
 
 export function PropertyCard({
   property,
+  selected,
+  onSelect,
   onOpen,
 }: {
   property: Property;
+  selected: boolean;
+  onSelect: (id: string) => void;
   onOpen: (id: string) => void;
 }) {
-  const bedroomText =
-    property.bedrooms_status === "unknown"
-      ? "Chambres inconnues"
-      : `${property.bedrooms ?? "non arbitrée"} ch. (${bedroomStatusLabel(property.bedrooms_status)})`;
+  const card = useRef<HTMLElement>(null);
+  const statusColor = accessibleStatusColor(property.status_color);
+  useEffect(() => {
+    if (selected) card.current?.scrollIntoView({ block: "nearest" });
+  }, [selected]);
   return (
     <article
-      className="property-card"
-      style={{ borderLeftColor: property.status_color }}
+      ref={card}
+      id={`property-card-${property.id}`}
+      className={`property-card${selected ? " is-selected" : ""}`}
+      style={{ borderLeftColor: statusColor }}
+      aria-current={selected ? "true" : undefined}
+      data-property-id={property.id}
     >
       <header>
         <div>
           <span className="property-number">#{property.numeric_id}</span>
-          <h3>{property.address_label}</h3>
+          <h3>
+            <button
+              type="button"
+              className="property-title-button"
+              style={{ color: statusColor }}
+              aria-pressed={selected}
+              aria-label={`Afficher ${property.address_label} sur la carte`}
+              onClick={() => onSelect(property.id)}
+            >
+              {property.address_label}
+            </button>
+          </h3>
+          {selected && <span className="selection-label">Sélectionné</span>}
         </div>
-        <span
-          className="status-badge"
-          style={{ backgroundColor: property.status_color }}
-        >
-          {property.status_label}
-        </span>
+        <StatusBadge
+          label={property.status_label}
+          color={property.status_color}
+        />
       </header>
       <p className="property-price">
         {property.price_eur.toLocaleString("fr-FR")} € ·{" "}
         {property.surface_m2.toLocaleString("fr-FR")} m²
       </p>
       <p>
-        {bedroomText}
+        {bedroomSummary(property)}
         {property.service_rooms !== null
           ? ` · ${property.service_rooms} ch. de service`
           : ""}
@@ -95,17 +118,4 @@ export function PropertyCard({
       </button>
     </article>
   );
-}
-
-function bedroomStatusLabel(status: Property["bedrooms_status"]): string {
-  switch (status) {
-    case "confirmed":
-      return "confirmé";
-    case "approximate":
-      return "approximatif";
-    case "disputed":
-      return "contesté";
-    case "unknown":
-      return "inconnu";
-  }
 }
