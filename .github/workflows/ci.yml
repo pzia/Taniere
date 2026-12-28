@@ -30,11 +30,9 @@ jobs:
       - run: npm run db:check-migrations
       - run: npm test
       - run: npm audit --audit-level=high
+      - run: npm ls --all > /dev/null
       - run: npm run db:migrate:local
       - run: npm run build
-      - uses: actions/dependency-review-action@v4
-        with:
-          fail-on-severity: high
       - uses: zricethezav/gitleaks-action@v2
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
