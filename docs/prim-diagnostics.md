@@ -1,8 +1,6 @@
-# Diagnostic PRIM assaini — archive historique
+# Diagnostic PRIM assaini
 
-PRIM est désactivé depuis API/docs 1.3.0. Cette procédure est conservée uniquement pour analyser d’anciens journaux ; elle ne doit pas être utilisée pour réactiver le fournisseur ou contourner `prim_disabled`.
-
-Cette procédure compare une requête PRIM effectuée par le Worker avec une requête réussie depuis le poste. Elle ne contourne aucun filtrage et ne demande aucun secret dans un ticket, une conversation ou le dépôt.
+PRIM est le fournisseur unique depuis API/docs 1.4.0. Cette procédure compare une requête PRIM effectuée par le Worker avec une requête réussie depuis le poste ou le prototype autonome. Elle ne contourne aucun filtrage et ne demande aucun secret dans un ticket, une conversation ou le dépôt.
 
 ## Recueillir un seul événement
 

@@ -11,7 +11,7 @@ export interface Env {
   CREDENTIALS_KEK?: string;
   PRIM_BASE_URL: string;
   PRIM_WALK_VERIFIED?: string;
-  TRAVEL_PROVIDER?: "ban-motis";
+  TRAVEL_PROVIDER?: "prim";
   BAN_BASE_URL?: string;
   GEOPF_NAVIGATION_URL?: string;
   GEOPF_DATA_VERSION?: string;

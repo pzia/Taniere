@@ -30,11 +30,12 @@ import {
 import { AddressEnrichmentService } from "./address-enrichment";
 import { AuthService } from "./auth";
 import { BusinessActionService } from "./business-actions";
+import { CredentialService } from "./credentials";
 import { DomainError, NotFoundError, ValidationError } from "./errors";
 import type { Env } from "./env";
 import { json, parseWithSchema, readValidated } from "./http";
 import type { Repository } from "./repository";
-import { createMobilityProvider, mobilityProviderKey } from "./mobility";
+import { createMobilityProvider } from "./mobility";
 
 const numericFilterKeys = [
   "min_price_eur",
@@ -201,25 +202,21 @@ export async function handleApi(
     method(request, "POST");
     return json({ authenticated: false }, 200, await auth.logout(request));
   }
-  if (path === "/api/integrations/mobility") {
-    method(request, "GET");
-    return json({
-      provider: "ban-motis",
-      providerKey: mobilityProviderKey(env),
-      scheduleType: "theoretical",
-      motisConfigured: Boolean(env.MOTIS_BASE_URL && env.MOTIS_API_TOKEN),
-      versions: {
-        engine: env.MOTIS_ENGINE_VERSION ?? null,
-        gtfs: env.MOTIS_GTFS_VERSION ?? null,
-        osm: env.MOTIS_OSM_VERSION ?? null,
-        geoplateforme: env.GEOPF_DATA_VERSION ?? null,
-        validFrom: env.MOTIS_GTFS_VALID_FROM ?? null,
-        validUntil: env.MOTIS_GTFS_VALID_UNTIL ?? null,
-      },
-    });
-  }
   if (path === "/api/integrations/prim") {
-    throw new DomainError(409, "prim_disabled", "PRIM est désactivé");
+    const credentials = new CredentialService(env.DB, env);
+    if (request.method === "GET") {
+      return json({
+        configured: await credentials.hasPrimApiKey(),
+        walkVerified: env.PRIM_WALK_VERIFIED === "true",
+      });
+    }
+    method(request, "POST");
+    const { apiKey } = await readValidated(
+      request,
+      z.object({ apiKey: z.string().trim().min(1).max(500) }).strict(),
+    );
+    await credentials.setPrimApiKey(apiKey);
+    return json({ configured: true });
   }
   if (path === "/api/properties") {
     if (request.method === "GET")

@@ -97,7 +97,6 @@ describe("adaptateur BAN + Géoplateforme + MOTIS", () => {
     database = await createTestDatabase();
     env = {
       ...testEnv(database.db),
-      TRAVEL_PROVIDER: "ban-motis",
       BAN_BASE_URL: "https://ban.test/search",
       GEOPF_NAVIGATION_URL: "https://geo.test/itineraire",
       GEOPF_DATA_VERSION: "2026-12-28",

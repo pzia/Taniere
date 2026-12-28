@@ -12,4 +12,4 @@ lines.push(`CREDENTIALS_KEK=${key}`);
 await writeFile(target, `${lines.join("\n")}\n`, { mode: 0o600 });
 await chmod(target, 0o600);
 console.log(`Clé du coffre local écrite dans ${target} avec permissions 600. Aucune valeur secrète affichée.`);
-console.log("Cette clé sert uniquement au coffre historique. PRIM est désactivé et aucune nouvelle clé n’y sera ajoutée.");
+console.log("Si une clé PRIM était déjà chiffrée avec une ancienne clé locale, saisissez-la à nouveau dans l’UI.");

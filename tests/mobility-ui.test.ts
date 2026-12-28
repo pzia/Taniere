@@ -82,7 +82,7 @@ describe("restitution des estimations théoriques", () => {
     }
   });
 
-  it("présente la mobilité sans demander une clé PRIM dans le mode BAN/MOTIS", () => {
+  it("présente la configuration PRIM sans onglet MOTIS", () => {
     const markup = renderToStaticMarkup(
       createElement(SettingsPanel, {
         statuses: [],
@@ -93,7 +93,7 @@ describe("restitution des estimations théoriques", () => {
         onClose: () => undefined,
       }),
     );
-    expect(markup).toContain("Mobilité");
-    expect(markup).not.toContain("Clé PRIM");
+    expect(markup).toContain("Clé PRIM");
+    expect(markup).not.toContain("BAN + Géoplateforme + MOTIS");
   });
 });

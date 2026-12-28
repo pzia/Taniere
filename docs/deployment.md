@@ -1,6 +1,6 @@
 # Bootstrap et déploiement depuis le poste utilisateur
 
-L’addendum 2026-12-28, section 5, prévaut sur l’ancien déploiement GitHub Actions de la spécification initiale. La CI GitHub reste en lecture seule. Les ressources Cloudflare sont créées et administrées par des scripts exécutés sur votre poste, avec votre session Wrangler ; aucun token n’est demandé à Vibe.
+L’addendum 2026-12-28, sections 5 et 10, prévaut sur l’ancien déploiement GitHub Actions de la spécification initiale. La CI GitHub reste en lecture seule. Les ressources Cloudflare sont créées et administrées par des scripts exécutés sur votre poste, avec votre session Wrangler ; aucun token n’est demandé à Vibe.
 
 ## 1. Prérequis
 
@@ -31,7 +31,7 @@ Le bootstrap :
 5. sélectionne le compte Cloudflare, automatiquement s’il est unique, sinon par numéro ou avec `--account-id <id>` ;
 6. crée ou réutilise les ressources après confirmation ;
 7. génère `wrangler.local.jsonc` sans modifier `wrangler.jsonc` ;
-8. exporte D1 localement, applique les migrations, déploie la préproduction, préserve seulement les coffres historiques existants et exécute un smoke public ;
+8. exporte D1 localement, applique les migrations, déploie la préproduction, configure le coffre PRIM et exécute un smoke public ;
 9. après une confirmation explicite, recommence en production avec un nouvel export local.
 
 Alternative sans télécharger le wrapper :
@@ -63,26 +63,26 @@ Le smoke utilise uniquement l’URL du Worker présent dans les targets `Deploye
 
 Tous ces chemins sont ignorés par Git :
 
-| Chemin                                   | Contenu                                                           | Protection                            |
-| ---------------------------------------- | ----------------------------------------------------------------- | ------------------------------------- |
-| `.cloudflare/state.json`                 | Compte, identifiants D1, noms de ressources et URL                | mode 600                              |
-| `.cloudflare/preprod-credentials-key`    | Clé AES du coffre historique, absente d’une nouvelle installation | mode 600, secrète                     |
-| `.cloudflare/production-credentials-key` | Clé AES du coffre historique, absente d’une nouvelle installation | mode 600, secrète                     |
-| `.cloudflare/backups/<env>/`             | Exports SQL D1 horodatés                                          | fichiers 600, dossiers 700, sensibles |
-| `wrangler.local.jsonc`                   | Configuration générée avec le compte et les vrais IDs D1          | mode 600                              |
-| `.env.deploy`                            | Facultatif : identifiants de smoke authentifié                    | mode 600, secret                      |
+| Chemin                                   | Contenu                                                  | Protection                            |
+| ---------------------------------------- | -------------------------------------------------------- | ------------------------------------- |
+| `.cloudflare/state.json`                 | Compte, identifiants D1, noms de ressources et URL       | mode 600                              |
+| `.cloudflare/preprod-credentials-key`    | Clé AES du coffre PRIM                                   | mode 600, secrète                     |
+| `.cloudflare/production-credentials-key` | Clé AES du coffre PRIM                                   | mode 600, secrète                     |
+| `.cloudflare/backups/<env>/`             | Exports SQL D1 horodatés                                 | fichiers 600, dossiers 700, sensibles |
+| `wrangler.local.jsonc`                   | Configuration générée avec le compte et les vrais IDs D1 | mode 600                              |
+| `.env.deploy`                            | Facultatif : identifiants de smoke authentifié           | mode 600, secret                      |
 
-Conserver `.cloudflare/` dans une sauvegarde privée. Les exports SQL contiennent des données métier et des éléments d’authentification : ne les publiez et ne les commitez jamais. Les fichiers de coffre ne concernent que d’éventuelles données PRIM historiques ; ils ne sont ni créés ni requis pour une nouvelle installation.
+Conserver `.cloudflare/` dans une sauvegarde privée. Les exports SQL contiennent des données métier et des éléments d’authentification : ne les publiez et ne les commitez jamais. Les identifiants d’état ne suffisent pas à déchiffrer le token PRIM si les fichiers de coffre sont perdus.
 
 ## 4. Première connexion et secrets applicatifs
 
 Le smoke initial est volontairement public : il vérifie la SPA et `/api/auth/status`, sans créer de compte. Ouvrir l’URL affichée à la fin du bootstrap :
 
 1. créer le mot de passe unique avec confirmation, entre 12 et 200 caractères ;
-2. ouvrir `Configuration > Mobilité` et vérifier le fournisseur BAN/MOTIS ainsi que les versions affichées ;
+2. ouvrir `Configuration > Clé PRIM` et enregistrer le token PRIM, qui est chiffré puis jamais renvoyé ;
 3. pour MCP, ouvrir `Configuration > Accès MCP` et copier immédiatement le secret affiché une seule fois dans le connecteur.
 
-Le hash PBKDF2 du compte est dans D1 avec 100 000 iterations, afin de respecter le plafond natif de Cloudflare Workers. Les hash déclarant un coût supérieur sont refusés avec une erreur de configuration explicite. Aucune clé PRIM n’est demandée ni renvoyée. Tant que les versions affichées valent `unversioned` ou que MOTIS n’est pas configuré, les calculs de trajet restent explicitement indisponibles ; il faut renseigner les versions réelles et le service HTTPS authentifié avant toute recette fonctionnelle.
+Le hash PBKDF2 du compte est dans D1 avec 100 000 iterations, afin de respecter le plafond natif de Cloudflare Workers. Les hash déclarant un coût supérieur sont refusés avec une erreur de configuration explicite. Les appels PRIM utilisent `/marketplace/v2/navitia` et l’en-tête `apikey`. Recetter le géocodage et le multimodal avec le vrai token ; la marche seule reste désactivée tant que `PRIM_WALK_VERIFIED` n’est pas passé à `true` après validation spécifique.
 
 ## 5. Mise à jour
 
@@ -130,21 +130,17 @@ SMOKE_FILTERS_JSON={"candidates_only":true}
 
 Pour chaque environnement, le mot de passe et le secret MCP doivent être présents ensemble. Le compte et le secret MCP doivent déjà avoir été créés dans l’UI correspondante. Les variables génériques `SMOKE_PASSWORD` et `SMOKE_MCP_SECRET` peuvent servir de repli commun, mais les valeurs spécifiques sont préférables. `SMOKE_FILTERS_JSON` est facultatif. Les valeurs ne sont ni affichées ni commitées.
 
-### Benchmark de mobilité local
+### Prototype PRIM autonome
 
-Avec un MOTIS de prototype écoutant uniquement sur `127.0.0.1:8080`, exécuter :
+La page [`prototypes/prim-playground.html`](../prototypes/prim-playground.html) permet de tester le token et les paramètres Navitia hors de Tanière. Elle reproduit le trajet de référence du script Python validé, avec les mêmes coordonnées, la prochaine journée ouvrée à 08:00, `count=3` et les modes `walking[]`. Le navigateur impose son propre `User-Agent`.
 
-```bash
-npm run benchmark:mobility
-```
+Ce prototype ne fait pas partie du build et ne remplace pas la recette dans l’application. Les anciens scripts de benchmark BAN/MOTIS sont conservés uniquement comme archives inactives ; la commande npm associée a été retirée.
 
-Le script mesure 40 couples sur quatre contextes, en séquentiel, et écrit un rapport mode 600 dans `.cloudflare/benchmarks/`. `BENCHMARK_OUTPUT` permet de choisir un autre emplacement local, `BENCHMARK_GEOPF=1` ajoute les appels publics piétons et `BENCHMARK_STRICT=1` exige une couverture d’au moins 95 %. Le rapport mesure seulement la couverture et la latence locales ; il ne valide pas le dimensionnement ni le retour arrière de l’infrastructure cible.
+## 6. Coffre PRIM et récupération
 
-## 6. Coffre historique et récupération
+Le bootstrap crée ou réutilise la clé AES locale et le secret `CREDENTIALS_KEK` de chaque environnement. Le token PRIM saisi dans l’UI est chiffré avec cette clé dans D1. Une installation existante conserve ses fichiers et son secret pour garder le token lisible.
 
-PRIM est désactivé et aucune nouvelle donnée n’est ajoutée au coffre. Une installation existante conserve ses fichiers et son secret pour ne pas rendre son historique illisible ; une nouvelle installation ne les provisionne pas.
-
-Si un fichier local historique est perdu, le restaurer depuis sa sauvegarde privée. Une rotation n’est envisagée qu’après acceptation explicite de la perte des anciennes données chiffrées :
+Si un fichier local est perdu, le restaurer depuis sa sauvegarde privée. Une rotation n’est envisagée qu’après acceptation explicite de la perte des anciennes données chiffrées et d’une nouvelle saisie du token :
 
 ```bash
 node bootstrap.mjs --rotate-credentials-key
@@ -158,7 +154,7 @@ Dans `Settings > Branches > Branch protection rules` pour `main`, exiger le chec
 
 Avant usage réel, recetter encore :
 
-- le déploiement MOTIS derrière HTTPS avec authentification et limitation de débit, les versions réelles GTFS/OSM/moteur, un import isolé et la preuve de retour arrière en préproduction ;
+- la recette PRIM réelle en préproduction : token, géocodage Navitia, trajets multimodaux, quotas et erreurs ; valider séparément la marche seule avant d’activer `PRIM_WALK_VERIFIED` ;
 - MCP Inspector puis les connecteurs Vibe Work web et Android ;
 - l’installation PWA et le partage sur les appareils cibles ;
 - la navigation clavier, les cibles tactiles, les contrastes et l’absence de débordement de 320 à 1440 px sur navigateur réel ;

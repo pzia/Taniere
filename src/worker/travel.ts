@@ -60,6 +60,42 @@ export interface Coordinates {
   destinationLongitude: number;
 }
 
+export function formatPrimDateTime(date: Date): string {
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Europe/Paris",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(date);
+  const values = Object.fromEntries(
+    parts.map((part) => [part.type, part.value]),
+  ) as Record<string, string>;
+  return `${values.year}${values.month}${values.day}T${values.hour}${values.minute}${values.second}`;
+}
+
+export function primJourneyParameters(
+  coordinates: Coordinates,
+  requestedAt: Date,
+  mode: TravelMode,
+): URLSearchParams {
+  const parameters = new URLSearchParams({
+    from: `${coordinates.locationLongitude};${coordinates.locationLatitude}`,
+    to: `${coordinates.destinationLongitude};${coordinates.destinationLatitude}`,
+    datetime: formatPrimDateTime(requestedAt),
+    datetime_represents: "departure",
+    data_freshness: "base_schedule",
+    count: "3",
+    "first_section_mode[]": "walking",
+    "last_section_mode[]": "walking",
+  });
+  if (mode === "walk") parameters.set("direct_path", "only");
+  return parameters;
+}
+
 function navitiaDate(value: unknown): string | null {
   if (typeof value !== "string") return null;
   const match = /^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})$/.exec(value);
@@ -226,7 +262,7 @@ export class PrimService implements MobilityProvider {
     try {
       response = await fetch(url, {
         headers: { Accept: "application/json", apikey: credential.apiKey },
-        signal: AbortSignal.timeout(10_000),
+        signal: AbortSignal.timeout(30_000),
       });
     } catch {
       const diagnostic = makePrimDiagnostic(
@@ -395,20 +431,8 @@ export class PrimService implements MobilityProvider {
         status: "unavailable",
         error_message: "Version de localisation ou destination obsolète",
       };
-    const requestedAt = new Date().toISOString();
-    const parameters = new URLSearchParams({
-      from: `${coordinates.locationLongitude};${coordinates.locationLatitude}`,
-      to: `${coordinates.destinationLongitude};${coordinates.destinationLatitude}`,
-      datetime: requestedAt,
-      datetime_represents: "departure",
-      data_freshness: "base_schedule",
-      count: "1",
-    });
-    if (mode === "walk") {
-      parameters.set("direct_path", "only");
-      parameters.set("first_section_mode", "walking");
-      parameters.set("last_section_mode", "walking");
-    }
+    const requestedAt = new Date();
+    const parameters = primJourneyParameters(coordinates, requestedAt, mode);
     try {
       const payload = (await this.fetchPrim("journeys", parameters)) as {
         journeys?: Array<Record<string, unknown>>;
@@ -433,7 +457,7 @@ export class PrimService implements MobilityProvider {
         estimation: {
           provider: "prim",
           schedule_type: "base_schedule",
-          requested_at: requestedAt,
+          requested_at: requestedAt.toISOString(),
           engine_version: null,
           gtfs_version: null,
           osm_version: null,

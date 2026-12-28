@@ -1,22 +1,24 @@
-import { BanMotisService, banMotisProviderKey } from "./ban-motis";
 import type { Env } from "./env";
 import { DomainError } from "./errors";
 import type { Repository } from "./repository";
+import { PrimService } from "./travel";
 import type { MobilityProvider } from "./travel";
 
+const PRIM_PROVIDER_KEY = "prim:base_schedule";
+
 function assertProvider(env: Env): void {
-  if (env.TRAVEL_PROVIDER && env.TRAVEL_PROVIDER !== "ban-motis") {
+  if (env.TRAVEL_PROVIDER && env.TRAVEL_PROVIDER !== "prim") {
     throw new DomainError(
       500,
       "mobility_provider_invalid",
-      "Seul le fournisseur BAN/MOTIS est activé",
+      "Seul le fournisseur PRIM est activé",
     );
   }
 }
 
 export function mobilityProviderKey(env: Env): string {
   assertProvider(env);
-  return banMotisProviderKey(env);
+  return PRIM_PROVIDER_KEY;
 }
 
 export function createMobilityProvider(
@@ -24,5 +26,5 @@ export function createMobilityProvider(
   repository: Repository,
 ): MobilityProvider {
   assertProvider(env);
-  return new BanMotisService(env, repository);
+  return new PrimService(env, repository);
 }

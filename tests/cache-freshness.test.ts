@@ -283,8 +283,13 @@ describe("fraîcheur des listes et des caches", () => {
     const fetchSpy = vi
       .spyOn(globalThis, "fetch")
       .mockRejectedValue(new Error("appel PRIM inattendu"));
+    const staleJob = { ...jobs[0]!, provider_key: "ban-motis:v2" };
+    await database.db
+      .prepare("UPDATE travel_jobs SET provider_key = ? WHERE id = ?")
+      .bind(staleJob.provider_key, staleJob.id)
+      .run();
     try {
-      await consumeTravelMessage(jobs[0]!, env, repository);
+      await consumeTravelMessage(staleJob, env, repository);
       expect(fetchSpy).not.toHaveBeenCalled();
       const stored = await database.db
         .prepare(

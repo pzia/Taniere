@@ -1,5 +1,12 @@
 # Journal des changements du guide
 
+## docs 1.4.0 — API 1.4.0 — 2026-12-28
+
+- PRIM redevient le fournisseur unique pour le géocodage et les trajets ; BAN/MOTIS est désactivé dans la fabrique, Wrangler, l’API et l’UI, sans suppression de ses archives.
+- Les appels utilisent `/marketplace/v2/navitia`, l’en-tête `apikey`, les dates Navitia en heure de Paris, `count=3` et les modes `walking[]` validés par le prototype.
+- Le multimodal reprend les paramètres du script de référence ; la marche seule conserve `direct_path=only` et reste soumise à validation explicite.
+- La route authentifiée et l’onglet `Clé PRIM` sont rétablis, avec provisioning du coffre AES au bootstrap et aux déploiements.
+
 ## docs 1.3.0 — API 1.3.0 — 2026-12-28
 
 - PRIM désactivé dans la fabrique, l’API et l’UI, sans clé demandée ni appel de repli ; les anciennes données restent isolées pour le rollback.
