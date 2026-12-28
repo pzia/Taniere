@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import type { FormEvent } from "react";
 import { api, errorMessage } from "../api";
 import type {
@@ -12,7 +12,10 @@ import type {
 import { ListingPanel } from "./ListingPanel";
 import { LocationPanel } from "./LocationPanel";
 import { MergePanel } from "./MergePanel";
+import { Modal } from "./Modal";
 import { PropertyCoreForm } from "./PropertyCoreForm";
+import { Tabs, tabId, tabPanelId } from "./Tabs";
+import type { TabItem } from "./Tabs";
 
 interface PropertyEditorProps {
   property: PropertyDetail;
@@ -32,115 +35,98 @@ export function PropertyEditor({
   onClose,
 }: PropertyEditorProps) {
   const [tab, setTab] = useState<Tab>("general");
+  const tabsId = useId();
+  const items: Array<TabItem<Tab>> = [
+    { id: "general", label: "Général" },
+    { id: "listings", label: `Annonces (${property.urls.length})` },
+    { id: "location", label: `Localisation (${property.locations.length})` },
+    { id: "merges", label: `Doublons (${property.merge_proposals.length})` },
+  ];
   return (
-    <div
-      className="modal-backdrop"
-      role="presentation"
-      onMouseDown={(event) => {
-        if (event.target === event.currentTarget) onClose();
-      }}
+    <Modal
+      labelledBy="property-editor-title"
+      onClose={onClose}
+      className="property-editor"
     >
-      <section
-        className="modal property-editor"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="property-editor-title"
-      >
-        <header className="modal-header">
-          <div>
-            <h2 id="property-editor-title">
-              #{property.numeric_id} — {property.address_label}
-            </h2>
-            <p className="muted">
-              Version {property.version} · {property.status_label} · identifiant
-              stable {property.id}
+      <header className="modal-header">
+        <div>
+          <h2 id="property-editor-title">{property.address_label}</h2>
+          <p className="muted">{property.status_label}</p>
+          <details className="technical-details">
+            <summary>Informations techniques</summary>
+            <p>
+              Bien n° {property.numeric_id} · Version {property.version} ·
+              Identifiant stable {property.id}
             </p>
-          </div>
-          <button
-            type="button"
-            className="icon-button"
-            onClick={onClose}
-            aria-label="Fermer"
-          >
-            ×
-          </button>
-        </header>
-        <nav className="tabs" aria-label="Sections de la fiche">
-          <button
-            type="button"
-            className={tab === "general" ? "active" : ""}
-            onClick={() => setTab("general")}
-          >
-            Général
-          </button>
-          <button
-            type="button"
-            className={tab === "listings" ? "active" : ""}
-            onClick={() => setTab("listings")}
-          >
-            Annonces ({property.urls.length})
-          </button>
-          <button
-            type="button"
-            className={tab === "location" ? "active" : ""}
-            onClick={() => setTab("location")}
-          >
-            Localisation ({property.locations.length})
-          </button>
-          <button
-            type="button"
-            className={tab === "merges" ? "active" : ""}
-            onClick={() => setTab("merges")}
-          >
-            Doublons ({property.merge_proposals.length})
-          </button>
-        </nav>
-        <div className="modal-body">
-          {tab === "general" && (
-            <div className="stack-form">
-              <PropertyCoreForm
-                key={`core-${property.version}`}
-                property={property}
-                statuses={statuses}
-                onSaved={onChanged}
-              />
-              <MetadataSection
-                key={`metadata-${property.version}`}
-                property={property}
-                definitions={definitions}
-                onChanged={onChanged}
-              />
-              <CommentsSection
-                key={`comments-${property.version}`}
-                property={property}
-                onChanged={onChanged}
-              />
-            </div>
-          )}
-          {tab === "listings" && (
-            <ListingPanel
-              key={`listings-${property.version}`}
-              property={property}
-              onChanged={onChanged}
-            />
-          )}
-          {tab === "location" && (
-            <LocationPanel
-              key={`location-${property.version}`}
-              property={property}
-              onChanged={onChanged}
-            />
-          )}
-          {tab === "merges" && (
-            <MergePanel
-              key={`merges-${property.version}`}
-              property={property}
-              onChanged={onChanged}
-            />
-          )}
+          </details>
         </div>
-      </section>
-    </div>
+        <button
+          type="button"
+          className="icon-button"
+          onClick={onClose}
+          aria-label="Fermer"
+        >
+          ×
+        </button>
+      </header>
+      <Tabs
+        idPrefix={tabsId}
+        label="Sections de la fiche"
+        items={items}
+        value={tab}
+        onChange={setTab}
+      />
+      <div
+        className="modal-body"
+        role="tabpanel"
+        id={tabPanelId(tabsId)}
+        aria-labelledby={tabId(tabsId, tab)}
+        tabIndex={0}
+      >
+        {tab === "general" && (
+          <div className="stack-form">
+            <PropertyCoreForm
+              key={`core-${property.version}`}
+              property={property}
+              statuses={statuses}
+              onSaved={onChanged}
+            />
+            <MetadataSection
+              key={`metadata-${property.version}`}
+              property={property}
+              definitions={definitions}
+              onChanged={onChanged}
+            />
+            <CommentsSection
+              key={`comments-${property.version}`}
+              property={property}
+              onChanged={onChanged}
+            />
+          </div>
+        )}
+        {tab === "listings" && (
+          <ListingPanel
+            key={`listings-${property.version}`}
+            property={property}
+            onChanged={onChanged}
+          />
+        )}
+        {tab === "location" && (
+          <LocationPanel
+            key={`location-${property.version}`}
+            property={property}
+            onChanged={onChanged}
+          />
+        )}
+        {tab === "merges" && (
+          <MergePanel
+            key={`merges-${property.version}`}
+            property={property}
+            onChanged={onChanged}
+          />
+        )}
+      </div>
+    </Modal>
   );
 }
 

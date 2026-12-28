@@ -313,7 +313,7 @@ export function PropertyCoreForm({
             : ""}
         </p>
       )}
-      <div className="button-row">
+      <div className="button-row form-actions">
         <button type="submit" className="primary" disabled={busy}>
           {busy
             ? "Enregistrement…"
