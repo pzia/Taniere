@@ -11,15 +11,24 @@ import {
   restoreSession,
   setup,
 } from "./api";
+import { EmptyResults } from "./components/EmptyResults";
 import { ExportDialog } from "./components/ExportDialog";
 import { FilterBar } from "./components/FilterBar";
+import { Modal } from "./components/Modal";
 import { PropertyCard } from "./components/PropertyCard";
 import { PropertyCoreForm } from "./components/PropertyCoreForm";
 import { PropertyEditor } from "./components/PropertyEditor";
 import { PropertyMap } from "./components/PropertyMap";
 import { SettingsPanel } from "./components/SettingsPanel";
-import { loadPreferences, saveViewPreference } from "./preferences";
+import { ViewSwitcher } from "./components/ViewSwitcher";
+import {
+  isMobileViewport,
+  loadPreferences,
+  normalizeViewForViewport,
+  saveViewPreference,
+} from "./preferences";
 import type { ViewMode } from "./preferences";
+import { emptyResultKind } from "./shared/ux";
 import type {
   Destination,
   MetadataDefinition,
@@ -38,6 +47,11 @@ const DEFAULT_FILTERS: PropertyFilters = {
   sort: "updated_desc",
 };
 
+const ALL_PROPERTIES_FILTERS: PropertyFilters = {
+  ...DEFAULT_FILTERS,
+  candidates_only: false,
+};
+
 export function App() {
   const [authChecking, setAuthChecking] = useState(true);
   const [authenticated, setAuthenticated] = useState(false);
@@ -45,6 +59,8 @@ export function App() {
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [properties, setProperties] = useState<Property[]>([]);
+  const [allProperties, setAllProperties] = useState<Property[]>([]);
+  const [allPropertiesLoaded, setAllPropertiesLoaded] = useState(false);
   const [statuses, setStatuses] = useState<Status[]>([]);
   const [definitions, setDefinitions] = useState<MetadataDefinition[]>([]);
   const [destinations, setDestinations] = useState<Destination[]>([]);
@@ -52,7 +68,10 @@ export function App() {
   const [jobs, setJobs] = useState<TravelJob[]>([]);
   const [filters, setFilters] = useState<PropertyFilters>(DEFAULT_FILTERS);
   const [selected, setSelected] = useState<PropertyDetail | null>(null);
-  const [view, setView] = useState<ViewMode>(() => loadPreferences().view);
+  const [mobileViewport, setMobileViewport] = useState(isMobileViewport);
+  const [view, setView] = useState<ViewMode>(
+    () => loadPreferences(mobileViewport).view,
+  );
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -71,6 +90,18 @@ export function App() {
       setError(errorMessage(caught));
     } finally {
       setLoading(false);
+    }
+  }, []);
+
+  const loadAllProperties = useCallback(async () => {
+    setAllPropertiesLoaded(false);
+    try {
+      const result = await api<{ properties: Property[] }>(
+        propertyListPath(ALL_PROPERTIES_FILTERS),
+      );
+      setAllProperties(result.properties);
+    } finally {
+      setAllPropertiesLoaded(true);
     }
   }, []);
 
@@ -119,9 +150,20 @@ export function App() {
   }, []);
 
   useEffect(() => {
+    if (typeof window.matchMedia !== "function") return;
+    const query = window.matchMedia("(max-width: 720px)");
+    const update = () => setMobileViewport(query.matches);
+    update();
+    query.addEventListener("change", update);
+    return () => query.removeEventListener("change", update);
+  }, []);
+
+  useEffect(() => {
     const unauthorized = () => {
       setAuthenticated(false);
       setProperties([]);
+      setAllProperties([]);
+      setAllPropertiesLoaded(false);
       setSelected(null);
       setDestinations([]);
       setSavedFilters([]);
@@ -136,15 +178,19 @@ export function App() {
   useEffect(() => {
     if (!authenticated) return;
     setFilters(DEFAULT_FILTERS);
-    Promise.all([loadReference(), loadProperties(DEFAULT_FILTERS)]).catch(
-      (caught: unknown) => setError(errorMessage(caught)),
-    );
-  }, [authenticated, loadProperties, loadReference]);
+    Promise.all([
+      loadReference(),
+      loadProperties(DEFAULT_FILTERS),
+      loadAllProperties(),
+    ]).catch((caught: unknown) => setError(errorMessage(caught)));
+  }, [authenticated, loadAllProperties, loadProperties, loadReference]);
 
   const changeView = (next: ViewMode) => {
-    setView(next);
-    saveViewPreference(next);
+    const normalized = normalizeViewForViewport(next, mobileViewport);
+    setView(normalized);
+    if (normalized !== "settings") saveViewPreference(normalized);
   };
+  const activeView = normalizeViewForViewport(view, mobileViewport);
 
   const applyFilters = (next: PropertyFilters) => {
     setFilters(next);
@@ -167,21 +213,29 @@ export function App() {
     async (property: PropertyDetail) => {
       setSelected(property);
       try {
-        await Promise.all([loadProperties(filters), loadReference()]);
+        await Promise.all([
+          loadProperties(filters),
+          loadReference(),
+          loadAllProperties(),
+        ]);
       } catch (caught) {
         setError(errorMessage(caught));
       }
     },
-    [filters, loadProperties, loadReference],
+    [filters, loadAllProperties, loadProperties, loadReference],
   );
 
   const referenceChanged = useCallback(async () => {
     try {
-      await Promise.all([loadProperties(filters), loadReference()]);
+      await Promise.all([
+        loadProperties(filters),
+        loadReference(),
+        loadAllProperties(),
+      ]);
     } catch (caught) {
       setError(errorMessage(caught));
     }
-  }, [filters, loadProperties, loadReference]);
+  }, [filters, loadAllProperties, loadProperties, loadReference]);
 
   const saveFilter = async (name: string, next: PropertyFilters) => {
     setError("");
@@ -238,6 +292,8 @@ export function App() {
     } finally {
       setAuthenticated(false);
       setProperties([]);
+      setAllProperties([]);
+      setAllPropertiesLoaded(false);
       setSelected(null);
       setStatuses([]);
       setDefinitions([]);
@@ -333,14 +389,22 @@ export function App() {
 
   const located = properties.filter((property) => property.location);
   const withoutLocation = properties.filter((property) => !property.location);
+  const emptyKind = allPropertiesLoaded
+    ? emptyResultKind(
+        allProperties.length,
+        allProperties.filter((property) => property.is_candidate).length,
+        properties.length,
+        filters.candidates_only !== false,
+      )
+    : null;
   const filterKey = JSON.stringify(filters);
 
   return (
     <div className="app-shell">
       <header className="app-header">
-        <div>
+        <div className="app-title">
           <h1>Taniere</h1>
-          <p>Recherche immobilière · {properties.length} résultat(s)</p>
+          <p>{properties.length} résultat(s)</p>
         </div>
         <nav className="app-actions" aria-label="Actions principales">
           <button
@@ -351,43 +415,35 @@ export function App() {
             Nouveau bien
           </button>
           <button type="button" onClick={() => setShowExport(true)}>
-            Prévisualiser / Envoyer vers…
+            Exporter ({properties.length})
           </button>
-          <button type="button" onClick={() => void signOut()}>
-            Déconnexion
-          </button>
+          <details className="secondary-menu">
+            <summary aria-label="Menu secondaire">Menu</summary>
+            <div className="secondary-menu-panel">
+              <button
+                type="button"
+                className={activeView === "settings" ? "active" : ""}
+                onClick={(event) => {
+                  event.currentTarget
+                    .closest("details")
+                    ?.removeAttribute("open");
+                  changeView("settings");
+                }}
+              >
+                Configuration
+              </button>
+              <button type="button" onClick={() => void signOut()}>
+                Déconnexion
+              </button>
+            </div>
+          </details>
         </nav>
       </header>
-      <nav className="view-switcher" aria-label="Affichage">
-        <button
-          type="button"
-          className={view === "split" ? "active" : ""}
-          onClick={() => changeView("split")}
-        >
-          Liste + carte
-        </button>
-        <button
-          type="button"
-          className={view === "list" ? "active" : ""}
-          onClick={() => changeView("list")}
-        >
-          Liste
-        </button>
-        <button
-          type="button"
-          className={view === "map" ? "active" : ""}
-          onClick={() => changeView("map")}
-        >
-          Carte
-        </button>
-        <button
-          type="button"
-          className={view === "settings" ? "active" : ""}
-          onClick={() => changeView("settings")}
-        >
-          Configuration
-        </button>
-      </nav>
+      <ViewSwitcher
+        view={activeView}
+        mobile={mobileViewport}
+        onChange={changeView}
+      />
       {error && (
         <p className="error global-message" role="alert">
           {error}
@@ -413,14 +469,14 @@ export function App() {
         </p>
       )}
 
-      {view === "settings" ? (
+      {activeView === "settings" ? (
         <SettingsPanel
           statuses={statuses}
           definitions={definitions}
           destinations={destinations}
           jobs={jobs}
           onReferenceChanged={referenceChanged}
-          onClose={() => changeView("split")}
+          onClose={() => changeView(loadPreferences(mobileViewport).view)}
         />
       ) : (
         <>
@@ -435,93 +491,96 @@ export function App() {
             onSave={saveFilter}
           />
           {loading && <p role="status">Actualisation du résultat partagé…</p>}
-          <div className={`results-layout view-${view}`}>
-            {(view === "split" || view === "list") && (
-              <main
-                className="property-list"
-                aria-label="Liste des biens filtrés"
-              >
-                <section>
-                  <h2>Biens localisés ({located.length})</h2>
-                  <div className="card-list">
-                    {located.map((property) => (
-                      <PropertyCard
-                        key={property.id}
-                        property={property}
-                        onOpen={openProperty}
-                      />
-                    ))}
-                  </div>
-                </section>
-                <section>
-                  <h2>Localisation à préciser ({withoutLocation.length})</h2>
-                  <div className="card-list">
-                    {withoutLocation.map((property) => (
-                      <PropertyCard
-                        key={property.id}
-                        property={property}
-                        onOpen={openProperty}
-                      />
-                    ))}
-                  </div>
-                </section>
-                {properties.length === 0 && !loading && (
-                  <p>
-                    Aucun bien ne correspond à ce résultat. Vérifiez les seuils
-                    stricts et les valeurs inconnues.
-                  </p>
-                )}
-              </main>
-            )}
-            {(view === "split" || view === "map") && (
-              <PropertyMap
-                properties={properties}
-                destinations={destinations}
-              />
-            )}
-          </div>
+          {emptyKind && !loading && (
+            <EmptyResults
+              kind={emptyKind}
+              onCreate={() => setShowCreate(true)}
+              onReset={() => applyFilters(DEFAULT_FILTERS)}
+              onIncludeNonCandidates={() =>
+                applyFilters({ ...filters, candidates_only: false })
+              }
+            />
+          )}
+          {properties.length > 0 && (
+            <div className={`results-layout view-${activeView}`}>
+              {(activeView === "split" || activeView === "list") && (
+                <main
+                  className="property-list"
+                  aria-label="Liste des biens filtrés"
+                >
+                  {located.length > 0 && (
+                    <section>
+                      <h2>Biens localisés ({located.length})</h2>
+                      <div className="card-list">
+                        {located.map((property) => (
+                          <PropertyCard
+                            key={property.id}
+                            property={property}
+                            onOpen={openProperty}
+                          />
+                        ))}
+                      </div>
+                    </section>
+                  )}
+                  {withoutLocation.length > 0 && (
+                    <section>
+                      <h2>
+                        Localisation à préciser ({withoutLocation.length})
+                      </h2>
+                      <div className="card-list">
+                        {withoutLocation.map((property) => (
+                          <PropertyCard
+                            key={property.id}
+                            property={property}
+                            onOpen={openProperty}
+                          />
+                        ))}
+                      </div>
+                    </section>
+                  )}
+                </main>
+              )}
+              {(activeView === "split" || activeView === "map") && (
+                <PropertyMap
+                  properties={properties}
+                  destinations={destinations}
+                />
+              )}
+            </div>
+          )}
         </>
       )}
 
       {showCreate && (
-        <div
-          className="modal-backdrop"
-          role="presentation"
-          onMouseDown={(event) => {
-            if (event.target === event.currentTarget) setShowCreate(false);
-          }}
-        >
-          <section
-            className="modal"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="create-title"
-          >
-            <header className="modal-header">
-              <h2 id="create-title">Nouveau bien</h2>
-              <button
-                type="button"
-                className="icon-button"
-                onClick={() => setShowCreate(false)}
-                aria-label="Fermer"
-              >
-                ×
-              </button>
-            </header>
-            <div className="modal-body">
-              <PropertyCoreForm
-                property={null}
-                statuses={statuses}
-                onCancel={() => setShowCreate(false)}
-                onSaved={async (property) => {
-                  setShowCreate(false);
-                  setSelected(property);
-                  await Promise.all([loadProperties(filters), loadReference()]);
-                }}
-              />
-            </div>
-          </section>
-        </div>
+        <Modal labelledBy="create-title" onClose={() => setShowCreate(false)}>
+          <header className="modal-header">
+            <h2 id="create-title">Nouveau bien</h2>
+            <button
+              type="button"
+              className="icon-button"
+              onClick={() => setShowCreate(false)}
+              aria-label="Fermer"
+            >
+              ×
+            </button>
+          </header>
+          <div className="modal-body">
+            <PropertyCoreForm
+              property={null}
+              statuses={statuses}
+              onCancel={() => setShowCreate(false)}
+              onSaved={async (property) => {
+                setShowCreate(false);
+                setSelected(property);
+                await Promise.all([
+                  loadProperties(filters),
+                  loadReference(),
+                  loadAllProperties(),
+                ]);
+              }}
+            />
+          </div>
+        </Modal>
       )}
       {selected && (
         <PropertyEditor

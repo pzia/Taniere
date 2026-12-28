@@ -1,8 +1,10 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useId, useState } from "react";
 import type { FormEvent } from "react";
 import { api, errorMessage } from "../api";
 import type { AgentKeyMetadata } from "../worker/auth";
 import { BusinessActionsPanel } from "./BusinessActionsPanel";
+import { Tabs, tabId, tabPanelId } from "./Tabs";
+import type { TabItem } from "./Tabs";
 import type {
   Destination,
   GeocodeResult,
@@ -39,6 +41,16 @@ export function SettingsPanel({
   onClose,
 }: SettingsPanelProps) {
   const [tab, setTab] = useState<SettingsTab>("destinations");
+  const tabsId = useId();
+  const items: Array<TabItem<SettingsTab>> = [
+    { id: "destinations", label: "Destinations" },
+    { id: "statuses", label: "Statuts" },
+    { id: "metadata", label: "Métadonnées" },
+    { id: "actions", label: "Actions métiers" },
+    { id: "travel", label: "Trajets" },
+    { id: "prim", label: "Clé PRIM" },
+    { id: "access", label: "Accès MCP" },
+  ];
   return (
     <section className="settings-panel">
       <header className="section-header">
@@ -53,78 +65,42 @@ export function SettingsPanel({
           Retour aux biens
         </button>
       </header>
-      <nav className="tabs" aria-label="Configuration">
-        <button
-          type="button"
-          className={tab === "destinations" ? "active" : ""}
-          onClick={() => setTab("destinations")}
-        >
-          Destinations
-        </button>
-        <button
-          type="button"
-          className={tab === "statuses" ? "active" : ""}
-          onClick={() => setTab("statuses")}
-        >
-          Statuts
-        </button>
-        <button
-          type="button"
-          className={tab === "metadata" ? "active" : ""}
-          onClick={() => setTab("metadata")}
-        >
-          Métadonnées
-        </button>
-        <button
-          type="button"
-          className={tab === "actions" ? "active" : ""}
-          onClick={() => setTab("actions")}
-        >
-          Actions métiers
-        </button>
-        <button
-          type="button"
-          className={tab === "travel" ? "active" : ""}
-          onClick={() => setTab("travel")}
-        >
-          Trajets
-        </button>
-        <button
-          type="button"
-          className={tab === "prim" ? "active" : ""}
-          onClick={() => setTab("prim")}
-        >
-          Clé PRIM
-        </button>
-        <button
-          type="button"
-          className={tab === "access" ? "active" : ""}
-          onClick={() => setTab("access")}
-        >
-          Accès MCP
-        </button>
-      </nav>
-      {tab === "destinations" && (
-        <DestinationsSection
-          destinations={destinations}
-          onChanged={onReferenceChanged}
-        />
-      )}
-      {tab === "statuses" && (
-        <StatusesSection statuses={statuses} onChanged={onReferenceChanged} />
-      )}
-      {tab === "metadata" && (
-        <DefinitionsSection
-          definitions={definitions}
-          onChanged={onReferenceChanged}
-        />
-      )}
-      {tab === "actions" && <BusinessActionsPanel />}
-      {tab === "travel" && (
-        <TravelSection jobs={jobs} onChanged={onReferenceChanged} />
-      )}
-      {tab === "prim" && <PrimSection />}
-      {tab === "access" && <AccessSection />}
+      <Tabs
+        idPrefix={tabsId}
+        label="Configuration"
+        items={items}
+        value={tab}
+        onChange={setTab}
+      />
+      <div
+        className="settings-tab-panel"
+        role="tabpanel"
+        id={tabPanelId(tabsId)}
+        aria-labelledby={tabId(tabsId, tab)}
+        tabIndex={0}
+      >
+        {tab === "destinations" && (
+          <DestinationsSection
+            destinations={destinations}
+            onChanged={onReferenceChanged}
+          />
+        )}
+        {tab === "statuses" && (
+          <StatusesSection statuses={statuses} onChanged={onReferenceChanged} />
+        )}
+        {tab === "metadata" && (
+          <DefinitionsSection
+            definitions={definitions}
+            onChanged={onReferenceChanged}
+          />
+        )}
+        {tab === "actions" && <BusinessActionsPanel />}
+        {tab === "travel" && (
+          <TravelSection jobs={jobs} onChanged={onReferenceChanged} />
+        )}
+        {tab === "prim" && <PrimSection />}
+        {tab === "access" && <AccessSection />}
+      </div>
     </section>
   );
 }

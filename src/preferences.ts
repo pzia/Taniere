@@ -6,22 +6,54 @@ interface Preferences {
 
 const KEY = "taniere.display-preferences.v1";
 
-export function loadPreferences(): Preferences {
+export function isMobileViewport(): boolean {
+  return (
+    typeof window !== "undefined" &&
+    typeof window.matchMedia === "function" &&
+    window.matchMedia("(max-width: 720px)").matches
+  );
+}
+
+export function normalizeViewForViewport(
+  view: ViewMode,
+  mobile: boolean,
+): ViewMode {
+  return mobile && view === "split" ? "list" : view;
+}
+
+export function parseViewPreference(
+  raw: string | null,
+  mobile: boolean,
+): ViewMode {
+  const fallback = mobile ? "list" : "split";
+  if (!raw) return fallback;
   try {
-    const value = JSON.parse(
-      localStorage.getItem(KEY) ?? "null",
-    ) as Partial<Preferences> | null;
-    return {
-      view:
-        value?.view && ["split", "list", "map", "settings"].includes(value.view)
-          ? value.view
-          : "split",
-    };
+    const value = JSON.parse(raw) as Partial<Preferences> | null;
+    const view = value?.view;
+    if (
+      !view ||
+      !["split", "list", "map", "settings"].includes(view) ||
+      view === "settings"
+    )
+      return fallback;
+    return normalizeViewForViewport(view, mobile);
   } catch {
-    return { view: "split" };
+    return fallback;
+  }
+}
+
+export function loadPreferences(mobile = isMobileViewport()): Preferences {
+  try {
+    return { view: parseViewPreference(localStorage.getItem(KEY), mobile) };
+  } catch {
+    return { view: parseViewPreference(null, mobile) };
   }
 }
 
 export function saveViewPreference(view: ViewMode): void {
-  localStorage.setItem(KEY, JSON.stringify({ view } satisfies Preferences));
+  try {
+    localStorage.setItem(KEY, JSON.stringify({ view } satisfies Preferences));
+  } catch {
+    return;
+  }
 }

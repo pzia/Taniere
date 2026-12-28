@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { exportProperties } from "../shared/export";
 import type { Property } from "../shared/types";
 import { errorMessage } from "../api";
+import { Modal } from "./Modal";
 
 interface ExportDialogProps {
   properties: Property[];
@@ -61,30 +62,23 @@ export function ExportDialog({ properties, onClose }: ExportDialogProps) {
   };
 
   return (
-    <div
-      className="modal-backdrop"
-      role="presentation"
-      onMouseDown={(event) => {
-        if (event.target === event.currentTarget) onClose();
-      }}
+    <Modal
+      labelledBy="export-title"
+      onClose={onClose}
+      className="export-dialog"
     >
-      <section
-        className="modal export-dialog"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="export-title"
-      >
-        <header className="modal-header">
-          <h2 id="export-title">Prévisualiser et envoyer</h2>
-          <button
-            type="button"
-            className="icon-button"
-            onClick={onClose}
-            aria-label="Fermer"
-          >
-            ×
-          </button>
-        </header>
+      <header className="modal-header">
+        <h2 id="export-title">Prévisualiser et envoyer</h2>
+        <button
+          type="button"
+          className="icon-button"
+          onClick={onClose}
+          aria-label="Fermer"
+        >
+          ×
+        </button>
+      </header>
+      <div className="modal-body export-body">
         <p className="warning">
           Les adresses seront visibles par les destinataires. Les notes,
           commentaires, métadonnées et URL sont exclus.
@@ -108,7 +102,7 @@ export function ExportDialog({ properties, onClose }: ExportDialogProps) {
           </button>
         </div>
         {message && <p role="status">{message}</p>}
-      </section>
-    </div>
+      </div>
+    </Modal>
   );
 }
