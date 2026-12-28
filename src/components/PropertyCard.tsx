@@ -8,6 +8,7 @@ import {
 import {
   bedroomSummary,
   pricePerSquareMeter,
+  travelErrorSummary,
   travelEstimationSummary,
   travelSummary,
 } from "../shared/property-summary";
@@ -94,10 +95,10 @@ export function PropertyCard({
                   {travelEstimationSummary(travel)}
                 </small>
               )}
-              {travel.error_code && (
+              {travelErrorSummary(travel) && (
                 <small className="warning">
                   <br />
-                  {travel.error_code} : {travel.error}
+                  {travelErrorSummary(travel)}
                 </small>
               )}
             </li>
