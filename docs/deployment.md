@@ -7,10 +7,10 @@ L’addendum 2026-12-28, section 5, prévaut sur l’ancien déploiement GitHub 
 - Node.js 22.12 ou supérieur et npm ;
 - Git ;
 - GitHub CLI `gh` authentifié avec accès à `pzia/Taniere` ;
-- un compte Cloudflare autorisé à créer D1, Queues, R2 et Workers ;
+- un compte Cloudflare autorisé à créer D1, Queues et Workers ;
 - un navigateur pour le SSO Wrangler.
 
-Les ressources peuvent être payantes. Le script affiche le compte sélectionné et demande de taper `oui` avant leur création/réutilisation, puis une seconde fois avant la production.
+Aucun service R2 n’est requis. Les ressources Cloudflare peuvent être payantes. Le script affiche le compte sélectionné et demande de taper `oui` avant leur création/réutilisation, puis une seconde fois avant la production.
 
 ## 2. Bootstrap initial
 
@@ -31,8 +31,8 @@ Le bootstrap :
 5. sélectionne le compte Cloudflare, automatiquement s’il est unique, sinon par numéro ou avec `--account-id <id>` ;
 6. crée ou réutilise les ressources après confirmation ;
 7. génère `wrangler.local.jsonc` sans modifier `wrangler.jsonc` ;
-8. sauvegarde et migre D1, déploie la préproduction, configure le coffre et exécute un smoke public ;
-9. après une confirmation explicite, recommence en production.
+8. exporte D1 localement, applique les migrations, déploie la préproduction, configure le coffre et exécute un smoke public ;
+9. après une confirmation explicite, recommence en production avec un nouvel export local.
 
 Alternative sans télécharger le wrapper :
 
@@ -44,28 +44,31 @@ npm run bootstrap
 
 Le script est reprise-safe : les identifiants déjà mémorisés sont réutilisés et les ressources existantes sont recherchées par nom. Un dossier `./Taniere` déjà présent doit être une copie authentique de `pzia/Taniere`.
 
-### Ressources gérées
+### Ressources gérées et sauvegardes
 
-| Environnement | D1                   | File / DLQ                                                    | Worker               | Bucket R2 privé             |
-| ------------- | -------------------- | ------------------------------------------------------------- | -------------------- | --------------------------- |
-| Préproduction | `taniere-preprod`    | `taniere-preprod-travel` / `taniere-preprod-travel-dlq`       | `taniere-preprod`    | `taniere-preprod-backup`    |
-| Production    | `taniere-production` | `taniere-production-travel` / `taniere-production-travel-dlq` | `taniere-production` | `taniere-production-backup` |
+| Environnement | D1                   | File / DLQ                                                    | Worker               | Export local automatique          |
+| ------------- | -------------------- | ------------------------------------------------------------- | -------------------- | --------------------------------- |
+| Préproduction | `taniere-preprod`    | `taniere-preprod-travel` / `taniere-preprod-travel-dlq`       | `taniere-preprod`    | `.cloudflare/backups/preprod/`    |
+| Production    | `taniere-production` | `taniere-production-travel` / `taniere-production-travel-dlq` | `taniere-production` | `.cloudflare/backups/production/` |
 
-Les buckets sont créés sans accès public. La rétention de 30 jours, les alertes et un éventuel domaine personnalisé restent à configurer dans Cloudflare.
+Avant chaque déploiement et l’application de ses migrations, `wrangler d1 export --remote` crée un fichier `<horodatage>-<commit>.sql` dans le dossier de l’environnement. Le fichier est écrit temporairement puis renommé après succès, en mode 600, dans un dossier en mode 700. Aucun bucket, envoi R2 ou stockage distant de sauvegarde n’est utilisé.
+
+Les exports ne sont pas supprimés automatiquement : définissez vous-même leur rétention et conservez-les dans une sauvegarde privée, idéalement chiffrée. Les alertes et un éventuel domaine personnalisé restent à configurer dans Cloudflare.
 
 ## 3. Fichiers locaux à préserver
 
 Tous ces chemins sont ignorés par Git :
 
-| Chemin                                   | Contenu                                                  | Protection        |
-| ---------------------------------------- | -------------------------------------------------------- | ----------------- |
-| `.cloudflare/state.json`                 | Compte, identifiants D1, noms de ressources et URL       | mode 600          |
-| `.cloudflare/preprod-credentials-key`    | Clé AES du coffre de préproduction                       | mode 600, secrète |
-| `.cloudflare/production-credentials-key` | Clé AES du coffre de production                          | mode 600, secrète |
-| `wrangler.local.jsonc`                   | Configuration générée avec le compte et les vrais IDs D1 | mode 600          |
-| `.env.deploy`                            | Facultatif : identifiants de smoke authentifié           | mode 600, secret  |
+| Chemin                                   | Contenu                                                  | Protection                            |
+| ---------------------------------------- | -------------------------------------------------------- | ------------------------------------- |
+| `.cloudflare/state.json`                 | Compte, identifiants D1, noms de ressources et URL       | mode 600                              |
+| `.cloudflare/preprod-credentials-key`    | Clé AES du coffre de préproduction                       | mode 600, secrète                     |
+| `.cloudflare/production-credentials-key` | Clé AES du coffre de production                          | mode 600, secrète                     |
+| `.cloudflare/backups/<env>/`             | Exports SQL D1 horodatés                                 | fichiers 600, dossiers 700, sensibles |
+| `wrangler.local.jsonc`                   | Configuration générée avec le compte et les vrais IDs D1 | mode 600                              |
+| `.env.deploy`                            | Facultatif : identifiants de smoke authentifié           | mode 600, secret                      |
 
-Conserver `.cloudflare/` dans une sauvegarde privée. Les identifiants d’état ne suffisent pas à déchiffrer une clé PRIM si les deux fichiers de coffre sont perdus.
+Conserver `.cloudflare/` dans une sauvegarde privée. Les exports SQL contiennent des données métier et des éléments d’authentification : ne les publiez et ne les commitez jamais. Les identifiants d’état ne suffisent pas à déchiffrer une clé PRIM si les deux fichiers de coffre sont perdus.
 
 ## 4. Première connexion et secrets applicatifs
 
@@ -92,11 +95,11 @@ La commande refuse toute autre branche, toute origine différente et tout arbre 
 1. `git pull --ff-only`, relais vers les nouveaux scripts si le HEAD change, puis `npm ci` ;
 2. tous les contrôles et le build ;
 3. le SSO Wrangler existant, avec nouvelle connexion si la session a expiré ;
-4. la capture de la version Worker, l’export D1 vers le bucket R2 privé et les migrations non destructives ;
+4. la capture de la version Worker, un export D1 dans `.cloudflare/backups/<env>/` et les migrations non destructives ;
 5. le déploiement et le smoke de préproduction ;
-6. après taper `oui`, une nouvelle sauvegarde, les migrations, le déploiement et le smoke de production.
+6. après taper `oui`, un nouvel export local, les migrations, le déploiement et le smoke de production.
 
-En cas d’échec du smoke seulement, le Worker revient à la version précédente lorsqu’elle est connue. Un échec avant le smoke ne provoque aucun rollback. Aucune migration D1 n’est annulée automatiquement ; une restauration D1 reste une opération manuelle à partir de l’export R2.
+En cas d’échec du smoke seulement, le Worker revient à la version précédente lorsqu’elle est connue. Un échec avant le smoke ne provoque aucun rollback. Aucune migration D1 n’est annulée automatiquement ; une restauration D1 reste une opération manuelle à partir de l’export SQL local.
 
 ### Smoke authentifié optionnel
 
@@ -140,5 +143,5 @@ Avant usage réel, recetter encore :
 - les appels PRIM réels, les quotas et la marche exclusive ;
 - MCP Inspector puis les connecteurs Vibe Work web et Android ;
 - l’installation PWA et le partage sur les appareils cibles ;
-- une restauration d’essai depuis R2 dans une base jetable ;
-- les alertes 5xx, files en échec et la rétention R2.
+- une restauration d’essai depuis un export SQL local dans une base jetable ;
+- les alertes 5xx, files en échec et la rétention des exports locaux.

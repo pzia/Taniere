@@ -192,7 +192,6 @@ export function environmentResourceNames(config, environment) {
     databaseName: database.database_name,
     queueName: queue,
     deadLetterQueue,
-    backupBucket: `taniere-${environment}-backup`,
   };
 }
 
@@ -275,11 +274,6 @@ export function ensureResources(config, state, environment) {
       wrangler(["queues", "create", queueName]);
       console.log(`File créée : ${queueName}`);
     }
-  }
-  const buckets = captureWrangler(["r2", "bucket", "list"]);
-  if (!outputContainsName(buckets, names.backupBucket)) {
-    wrangler(["r2", "bucket", "create", names.backupBucket]);
-    console.log(`Bucket R2 privé créé : ${names.backupBucket}`);
   }
   saveState(state);
   return state.environments[environment];
@@ -380,21 +374,33 @@ function runSmoke(environment, url, publicSmoke) {
   run(process.execPath, [path.join(rootDir, "scripts", "smoke.mjs")], { env });
 }
 
+export function localBackupPath(environment, timestamp, revision) {
+  if (!remoteEnvironments.includes(environment))
+    throw new Error(`Environnement de sauvegarde invalide : ${environment}`);
+  if (!/^[a-f0-9]{40}$/i.test(revision))
+    throw new Error("Révision Git invalide pour la sauvegarde");
+  const filename = `${timestamp}-${revision}.sql`;
+  if (!/^[A-Za-z0-9][A-Za-z0-9.-]*$/.test(filename))
+    throw new Error("Horodatage invalide pour la sauvegarde");
+  return path.join(rootDir, ".cloudflare", "backups", environment, filename);
+}
+
 export function deployEnvironment(config, state, environment, options = {}) {
   const resource = state.environments[environment];
-  if (!resource?.databaseId || !resource.backupBucket) throw new Error(`Ressources ${environment} absentes ; exécutez le bootstrap`);
+  if (!resource?.databaseId || !resource.databaseName)
+    throw new Error(`Ressources ${environment} absentes ; exécutez le bootstrap`);
   writeLocalConfig(config, state);
   const previousVersion = workerVersion(environment);
   if (!previousVersion) console.log(`Aucune version Worker précédente pour ${environment} ; aucun rollback automatique ne sera possible.`);
   const revision = capture("git", ["rev-parse", "HEAD"]).trim();
   const timestamp = new Date().toISOString().replace(/[:.]/g, "-");
+  const backupPath = localBackupPath(environment, timestamp, revision);
   run(process.execPath, [
     path.join(rootDir, "scripts", "backup-d1.mjs"),
     "--config", localConfigPath,
     "--env", environment,
     "--database", resource.databaseName,
-    "--bucket", resource.backupBucket,
-    "--key", `${environment}/${timestamp}-${revision}.sql`,
+    "--output", backupPath,
   ]);
   wrangler(["d1", "migrations", "apply", resource.databaseName, "--remote", "--config", localConfigPath, "--env", environment]);
   const output = captureWrangler(["deploy", "--config", localConfigPath, "--env", environment]);

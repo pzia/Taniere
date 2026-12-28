@@ -57,7 +57,7 @@ async function main() {
   console.log(`Compte Cloudflare sélectionné : ${account.name} (${account.id})`);
   if (rotate)
     await confirm("La rotation des coffres rendra les clés PRIM actuelles illisibles dans les deux environnements. Il faudra les saisir à nouveau.");
-  await confirm(`Créer ou réutiliser les bases D1, files, buckets R2 privés et Workers dans le compte ${account.id}, puis déployer la préproduction. Des ressources payantes peuvent être concernées.`);
+  await confirm(`Créer ou réutiliser les bases D1, files et Workers dans le compte ${account.id}, puis déployer la préproduction avec une sauvegarde D1 locale. Des ressources payantes peuvent être concernées.`);
   for (const environment of remoteEnvironments) ensureResources(config, state, environment);
   writeLocalConfig(config, state);
   for (const environment of remoteEnvironments) {

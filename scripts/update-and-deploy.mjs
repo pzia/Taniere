@@ -22,7 +22,7 @@ const help = `Usage : npm run update:deploy
 Depuis une copie locale propre de pzia/Taniere sur main :
   1. git pull --ff-only, relais si les scripts changent, puis npm ci ;
   2. tous les contrôles, tests, audit et build ;
-  3. sauvegarde D1 vers R2 privé, migrations et déploiement préproduction ;
+  3. export D1 local, migrations et déploiement préproduction ;
   4. smoke test puis rollback Worker uniquement si ce smoke échoue ;
   5. après confirmation, même chaîne en production.
 
