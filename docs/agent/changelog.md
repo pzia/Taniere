@@ -1,5 +1,12 @@
 # Journal des changements du guide
 
+## docs 1.10.0 — API 1.10.0 — 2026-12-28
+
+- Ajout de `get_property_comparables` et `recompute_property_comparables`, portant le MCP à 31 outils statiques, ainsi que des routes REST authentifiées et de l’onglet UI « Comparables ».
+- Les ventes DVF géolocalisées officielles sont filtrées et scorées sur 100 avec sous-scores visibles, prix facultatif désactivé par défaut, distance de centre de parcelle et confiance globale. Les multi-lots sont dédupliqués sans additionner les valeurs répétées et les surfaces Carrez ne sont pas substituées aux surfaces réelles.
+- La migration additive 0011 conserve les extraits JSON chunkés, les calculs et un verrou. Les caches clé sur les caractéristiques, le profil, les ressources et les livraisons ; une nouvelle livraison ou un nouveau millésime découvert dynamiquement renouvelle le brut au prochain recalcul et purge les anciens chunks concernés. Le recalcul MCP exige version, approbation, `force_recalc` et idempotence.
+- Seuls data.gouv.fr et TabularAPI sont autorisés. Timeouts, quotas, taille, erreurs partielles et moins de trois résultats sont structurés ; la CI utilise uniquement des fixtures simulées et cite DGFiP/data.gouv.fr sous Licence Ouverte 2.0.
+
 ## docs 1.9.0 — API 1.9.0 — 2026-12-28
 
 - Le contexte nominal `businessday_0800_fr` calcule le prochain jour ouvré français à 08:00 en `Europe/Paris`, hors jours fériés, avec calendrier et règle versionnés. Les contextes historiques ne sont pas réutilisés par le chemin nominal.

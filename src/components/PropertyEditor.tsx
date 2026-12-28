@@ -10,6 +10,7 @@ import type {
   PropertyMetadata,
   Status,
 } from "../shared/types";
+import { ComparablesPanel } from "./ComparablesPanel";
 import { ListingPanel } from "./ListingPanel";
 import { LocationPanel } from "./LocationPanel";
 import { MergePanel } from "./MergePanel";
@@ -28,7 +29,8 @@ interface PropertyEditorProps {
   onClose: () => void;
 }
 
-type Tab = "summary" | "general" | "listings" | "location" | "merges";
+type Tab =
+  "summary" | "general" | "listings" | "location" | "comparables" | "merges";
 
 export function PropertyEditor({
   property,
@@ -44,6 +46,7 @@ export function PropertyEditor({
     { id: "general", label: "Détails techniques" },
     { id: "listings", label: `Annonces (${property.urls.length})` },
     { id: "location", label: `Localisation (${property.locations.length})` },
+    { id: "comparables", label: "Comparables" },
     { id: "merges", label: `Doublons (${property.merge_proposals.length})` },
   ];
   return (
@@ -131,6 +134,12 @@ export function PropertyEditor({
             key={`location-${property.version}`}
             property={property}
             onChanged={onChanged}
+          />
+        )}
+        {tab === "comparables" && (
+          <ComparablesPanel
+            key={`comparables-${property.id}-${property.version}`}
+            property={property}
           />
         )}
         {tab === "merges" && (

@@ -72,12 +72,14 @@ export function testEnv(db: D1Database, passwordHash = ""): Env {
     PRIM_BASE_URL: "https://prim.invalid/marketplace/v2/navitia",
     PRIM_WALK_VERIFIED: "false",
     TRAVEL_PROVIDER: "prim",
-    API_VERSION: "1.9.0",
-    DOCS_VERSION: "1.9.0",
+    API_VERSION: "1.10.0",
+    DOCS_VERSION: "1.10.0",
     ENVIRONMENT: "test",
     MAX_ACTIVE_DESTINATIONS: "10",
     TRAVEL_CACHE_TTL_SECONDS: "604800",
     GEOCODE_CACHE_TTL_SECONDS: "604800",
+    DVF_TIMEOUT_MS: "10000",
+    DVF_EXTRACT_TTL_SECONDS: "604800",
   } as unknown as Env;
 }
 

@@ -9,6 +9,10 @@ import {
   businessActionUpdateSchema,
 } from "../shared/business-actions";
 import { DEFAULT_TRAVEL_CONTEXT } from "../shared/travel-context";
+import {
+  dvfComparablesGetSchema,
+  dvfComparablesRecomputeSchema,
+} from "../shared/dvf-comparables";
 import type { PropertyFilters } from "../shared/types";
 import {
   commentInputSchema,
@@ -36,6 +40,7 @@ import { AuthService } from "./auth";
 import { BusinessActionDefinitionService } from "./business-action-definitions";
 import { BusinessActionService } from "./business-actions";
 import { CredentialService } from "./credentials";
+import { DvfComparableService, dvfServiceOptions } from "./dvf-comparables";
 import { DomainError, NotFoundError, ValidationError } from "./errors";
 import { ListingPhotoDetectionService } from "./listing-photo-detection";
 import { parseBlockedDomains } from "./network-guard";
@@ -160,6 +165,11 @@ export async function handleApi(
     {
       blockedDomains: parseBlockedDomains(env.LISTING_PHOTO_BLOCKED_DOMAINS),
     },
+  );
+  const dvfComparables = new DvfComparableService(
+    env.DB,
+    repository,
+    dvfServiceOptions(env),
   );
   const parts = segments(request);
   const path = `/${parts.join("/")}`;
@@ -301,6 +311,45 @@ export async function handleApi(
         { property: await repository.addLocation(propertyId, input, "user") },
         201,
       );
+    }
+    if (action === "comparables" && parts.length === 4) {
+      method(request, "GET");
+      const query = new URL(request.url).searchParams;
+      const input = parseWithSchema(
+        {
+          limit: query.has("limit") ? Number(query.get("limit")) : undefined,
+          profile: queryJson(query.get("profile"), "profile"),
+        },
+        dvfComparablesGetSchema,
+      );
+      const result = await dvfComparables.get({ propertyId, ...input }, "user");
+      return json({
+        result,
+        history: await dvfComparables.listHistory(propertyId),
+      });
+    }
+    if (
+      action === "comparables" &&
+      parts[4] === "recompute" &&
+      parts.length === 5
+    ) {
+      method(request, "POST");
+      const input = await readValidated(request, dvfComparablesRecomputeSchema);
+      const result = await dvfComparables.recompute(
+        {
+          propertyId,
+          limit: input.limit,
+          profile: input.profile,
+          version: input.version,
+          refreshExtract: input.refresh_extract,
+          idempotencyKey: input.idempotency_key,
+        },
+        "user",
+      );
+      return json({
+        result,
+        history: await dvfComparables.listHistory(propertyId),
+      });
     }
     if (action === "photo-detections" && parts.length === 4) {
       method(request, "POST");

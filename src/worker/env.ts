@@ -33,4 +33,6 @@ export interface Env {
   TRAVEL_CACHE_TTL_SECONDS: string;
   GEOCODE_CACHE_TTL_SECONDS: string;
   LISTING_PHOTO_BLOCKED_DOMAINS?: string;
+  DVF_TIMEOUT_MS?: string;
+  DVF_EXTRACT_TTL_SECONDS?: string;
 }

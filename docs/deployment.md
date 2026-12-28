@@ -111,6 +111,12 @@ La version API/docs 1.9.0 applique le contexte `businessday_0800_fr` : prochain 
 
 `PRIM_ENGINE_VERSION`, `PRIM_GTFS_VERSION` et `PRIM_OSM_VERSION` peuvent être renseignés dans `wrangler.jsonc` lorsque le fournisseur communique ces versions. Leur valeur vide signifie « non communiqué » et participe à la validation exacte du cache ; ne pas inventer de version. Après déploiement, recetter le recalcul avant et après 08:00, un week-end avec lundi férié et un changement d’heure, puis vérifier dans le diagnostic replié la date, le fuseau, le calendrier et les versions. Vérifier aussi qu’une simple ouverture de fiche ne crée aucune tâche dans `Configuration > Trajets`.
 
+### Comparables DVF
+
+La version API/docs 1.10.0 applique la migration additive 0011 et ajoute l’onglet « Comparables », les routes authentifiées et les deux outils MCP DVF. `DVF_TIMEOUT_MS` vaut `10000` et `DVF_EXTRACT_TTL_SECONDS` vaut `604800` par défaut dans chaque environnement Wrangler. Les seuls appels sortants autorisés sont le catalogue data.gouv.fr, découvert dynamiquement à chaque calcul, et les exports TabularAPI en HTTPS, sans R2 ni micro-API tierce.
+
+Après déploiement, ouvrir un bien de test avec localisation courante, charger cinq comparables puis reload pour vérifier `cache_hit`. Tester « Recalculer » sans nouvelle requête d’extrait, « Actualiser l’extrait DVF », le rejeu MCP idempotent et le conflit de version. Recetter une adresse réelle non sensible ou une parcelle publique, la pertinence des distances et surfaces, les avertissements de source partielle et l’attribution DGFiP/data.gouv.fr Licence Ouverte 2.0. Surveiller les quotas TabularAPI ; aucun appel DVF ne doit avoir lieu à la simple ouverture d’une fiche ou pendant la CI.
+
 ### Détection des photos d’annonces
 
 La version API/docs 1.8.0 ajoute la détection à la demande des URL de photos dans le HTML public d’une annonce, depuis la fiche du bien ou via MCP. Une blacklist intégrée bloque les destinations locales, privées, de métadonnées et sensibles ; HTTPS, les redirections, les timeouts et les tailles de réponse sont contrôlés. Pour ajouter des domaines à bloquer, renseigner `LISTING_PHOTO_BLOCKED_DOMAINS` dans `wrangler.jsonc` avec une liste séparée par des virgules, puis committer et déployer : `wrangler.local.jsonc` est régénéré depuis ce fichier. Une valeur vide conserve la blacklist intégrée ; il n’existe pas de whitelist.
