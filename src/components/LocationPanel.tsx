@@ -1,11 +1,14 @@
 import { useState } from "react";
 import type { FormEvent } from "react";
 import { api, errorMessage } from "../api";
+import { locationPrecisionLabels } from "../shared/labels";
 import type {
   GeocodeResult,
   LocationPrecision,
   PropertyDetail,
 } from "../shared/types";
+import { defaultReview, LocationReviewCard } from "./LocationReviewCard";
+import type { ReviewState } from "./LocationReviewCard";
 
 interface LocationPanelProps {
   property: PropertyDetail;
@@ -28,9 +31,7 @@ export function LocationPanel({ property, onChanged }: LocationPanelProps) {
   });
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<GeocodeResult[]>([]);
-  const [reviews, setReviews] = useState<
-    Record<string, { radius: string; validated: string; verified: boolean }>
-  >({});
+  const [reviews, setReviews] = useState<Record<string, ReviewState>>({});
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const number = (value: string) => (value === "" ? null : Number(value));
@@ -83,31 +84,48 @@ export function LocationPanel({ property, onChanged }: LocationPanelProps) {
     }
   };
 
-  const review = async (locationId: string, action: "accept" | "reject") => {
+  const review = async (
+    locationId: string,
+    action: "accept" | "reject" | "modify",
+  ) => {
+    const location = property.locations.find((item) => item.id === locationId);
+    if (!location) return;
     setBusy(true);
     setError("");
-    const state = reviews[locationId] ?? {
-      radius: "",
-      validated: "",
-      verified: false,
+    const state = { ...defaultReview(location), ...reviews[locationId] };
+    const body: Record<string, unknown> = {
+      version: property.version,
+      action,
+      review_note:
+        action === "accept"
+          ? "Proposition acceptée manuellement"
+          : action === "modify"
+            ? "Correction enregistrée, acceptation toujours requise"
+            : "Proposition rejetée manuellement",
     };
+    if (action === "accept") {
+      Object.assign(body, {
+        uncertainty_radius_m: number(state.radius),
+        validated_confidence: number(state.validated),
+        verified_by_user: state.verified,
+      });
+    }
+    if (action === "modify") {
+      Object.assign(body, {
+        normalized_address: state.address,
+        latitude: Number(state.latitude),
+        longitude: Number(state.longitude),
+        uncertainty_radius_m: number(state.radius),
+        precision: state.precision,
+        source_reference: state.sourceReference || null,
+        reason: state.reason,
+        reported_confidence: number(state.reported),
+      });
+    }
     try {
       const response = await api<{ property: PropertyDetail }>(
         `/api/property-locations/${locationId}/review`,
-        {
-          method: "POST",
-          body: {
-            version: property.version,
-            action,
-            uncertainty_radius_m: number(state.radius),
-            validated_confidence: number(state.validated),
-            verified_by_user: state.verified,
-            review_note:
-              action === "accept"
-                ? "Proposition acceptée manuellement"
-                : "Proposition rejetée manuellement",
-          },
-        },
+        { method: "POST", body },
       );
       await onChanged(response.property);
     } catch (caught) {
@@ -158,7 +176,8 @@ export function LocationPanel({ property, onChanged }: LocationPanelProps) {
               }
             >
               {result.label} · {result.latitude.toFixed(5)},{" "}
-              {result.longitude.toFixed(5)} · {result.precision}
+              {result.longitude.toFixed(5)} ·{" "}
+              {locationPrecisionLabels[result.precision]}
             </button>
           ))}
         </div>
@@ -329,106 +348,30 @@ export function LocationPanel({ property, onChanged }: LocationPanelProps) {
         <h3>Propositions et historique</h3>
         <div className="card-list">
           {property.locations.map((location) => {
-            const reviewState = reviews[location.id] ?? {
-              radius: location.uncertainty_radius_m?.toString() ?? "",
-              validated: "",
-              verified: false,
+            const reviewState = {
+              ...defaultReview(location),
+              ...reviews[location.id],
             };
             return (
-              <article key={location.id} className="card compact">
-                <strong>
-                  {location.status} · {location.precision} · {location.author}
-                </strong>
-                <p>
-                  {location.normalized_address}
-                  <br />
-                  {location.latitude}, {location.longitude} · Rayon :{" "}
-                  {location.uncertainty_radius_m ?? "à préciser"} m<br />
-                  Score déclaré : {location.reported_confidence ?? "—"}{" "}
-                  {location.validated_confidence === null && "(non validé)"} ·
-                  Score validé : {location.validated_confidence ?? "—"}
-                  <br />
-                  {location.reason} ·{" "}
-                  {new Date(location.created_at).toLocaleString("fr-FR")}
-                </p>
-                {location.status === "proposed" && (
-                  <div className="proposal-review">
-                    <div className="form-grid three">
-                      <label>
-                        Rayon avant acceptation
-                        <input
-                          type="number"
-                          min="0"
-                          value={reviewState.radius}
-                          onChange={(event) =>
-                            setReviews((state) => ({
-                              ...state,
-                              [location.id]: {
-                                ...reviewState,
-                                radius: event.target.value,
-                              },
-                            }))
-                          }
-                        />
-                      </label>
-                      <label>
-                        Score validé
-                        <input
-                          type="number"
-                          min="0"
-                          max="1"
-                          step="0.01"
-                          value={reviewState.validated}
-                          onChange={(event) =>
-                            setReviews((state) => ({
-                              ...state,
-                              [location.id]: {
-                                ...reviewState,
-                                validated: event.target.value,
-                              },
-                            }))
-                          }
-                        />
-                      </label>
-                      <label className="checkbox">
-                        <input
-                          type="checkbox"
-                          checked={reviewState.verified}
-                          onChange={(event) =>
-                            setReviews((state) => ({
-                              ...state,
-                              [location.id]: {
-                                ...reviewState,
-                                verified: event.target.checked,
-                              },
-                            }))
-                          }
-                        />{" "}
-                        Vérifiée manuellement
-                      </label>
-                    </div>
-                    <div className="button-row">
-                      <button
-                        type="button"
-                        className="primary"
-                        disabled={busy}
-                        onClick={() => review(location.id, "accept")}
-                      >
-                        Accepter
-                      </button>
-                      <button
-                        type="button"
-                        disabled={busy}
-                        onClick={() => review(location.id, "reject")}
-                      >
-                        Rejeter
-                      </button>
-                    </div>
-                  </div>
-                )}
-              </article>
+              <LocationReviewCard
+                key={location.id}
+                property={property}
+                location={location}
+                reviewState={reviewState}
+                busy={busy}
+                onUpdate={(patch) =>
+                  setReviews((state) => ({
+                    ...state,
+                    [location.id]: { ...reviewState, ...patch },
+                  }))
+                }
+                onReview={(action) => void review(location.id, action)}
+              />
             );
           })}
+          {property.locations.length === 0 && (
+            <p>Aucune localisation enregistrée pour ce bien.</p>
+          )}
         </div>
       </section>
       {error && (

@@ -8,6 +8,8 @@ import type {
   GeocodeResult,
   LinkStatus,
   ListingObservation,
+  LocationEvidence,
+  LocationEvidenceInput,
   LocationPrecision,
   LocationStatus,
   MergeProposal,
@@ -20,6 +22,7 @@ import type {
   PropertyFilters,
   PropertyLocation,
   PropertyMetadata,
+  PropertyPhoto,
   PropertyUrl,
   SavedFilter,
   Status,
@@ -45,6 +48,7 @@ import type {
   mergeProposalReviewSchema,
   metadataDefinitionSchema,
   metadataValueSchema,
+  photoCreateSchema,
   propertyCreateSchema,
   propertyUpdateSchema,
   savedFilterInputSchema,
@@ -78,7 +82,7 @@ type PropertyUpdateInput =
   | z.infer<typeof propertyUpdateSchema>
   | z.infer<typeof agentPropertyUpdateSchema>;
 type UserLocationInput = z.infer<typeof userLocationSchema>;
-type AgentLocationInput = z.infer<typeof agentLocationSchema>;
+export type AgentLocationInput = z.infer<typeof agentLocationSchema>;
 type DestinationInput = z.infer<typeof destinationInputSchema>;
 type DestinationUpdateInput = z.infer<typeof destinationUpdateSchema>;
 type MetadataDefinitionInput = z.infer<typeof metadataDefinitionSchema>;
@@ -91,6 +95,7 @@ type ListingObservationInput = z.infer<typeof listingObservationSchema>;
 type UrlVerificationInput = z.infer<typeof urlVerificationSchema>;
 type MergeProposalInput = z.infer<typeof mergeProposalInputSchema>;
 type MergeProposalReviewInput = z.infer<typeof mergeProposalReviewSchema>;
+type PhotoCreateInput = z.infer<typeof photoCreateSchema>;
 
 const PROPERTY_COLUMNS = `
   p.*, s.label AS status_label, s.color AS status_color, s.is_candidate,
@@ -140,6 +145,29 @@ export class Repository {
       created_at: asString(row[key("created_at")]),
       reviewed_at: asNullableString(row[key("reviewed_at")]),
       review_note: asNullableString(row[key("review_note")]),
+      evidence: [],
+    };
+  }
+
+  private mapLocationEvidence(row: Row): LocationEvidence {
+    return {
+      location_id: asString(row.location_id),
+      type: asString(row.evidence_type) as LocationEvidence["type"],
+      reference: asString(row.reference),
+      detail: asNullableString(row.detail),
+      created_at: asString(row.created_at),
+    };
+  }
+
+  private mapPropertyPhoto(row: Row): PropertyPhoto {
+    return {
+      id: asString(row.id),
+      property_id: asString(row.property_id),
+      url_id: asNullableString(row.url_id),
+      url: asString(row.url),
+      position: asNumber(row.position),
+      caption: asNullableString(row.caption),
+      created_at: asString(row.created_at),
     };
   }
 
@@ -256,6 +284,8 @@ export class Repository {
       urlsResult,
       aggregateResult,
       locationsResult,
+      evidenceResult,
+      photosResult,
       commentsResult,
       observationsResult,
       mergesResult,
@@ -293,6 +323,25 @@ export class Repository {
             .bind(property.id)
             .all<Row>()
         : Promise.resolve({ results: [] }),
+      property.location || details
+        ? this.db
+            .prepare(
+              `SELECT e.* FROM property_location_evidence e
+              JOIN property_locations l ON l.id = e.location_id
+              WHERE l.property_id = ?
+              ORDER BY e.created_at, e.evidence_type, e.reference`,
+            )
+            .bind(property.id)
+            .all<Row>()
+        : Promise.resolve({ results: [] }),
+      details
+        ? this.db
+            .prepare(
+              "SELECT * FROM property_photos WHERE property_id = ? ORDER BY position, created_at",
+            )
+            .bind(property.id)
+            .all<Row>()
+        : Promise.resolve({ results: [] }),
       details
         ? this.db
             .prepare(
@@ -321,6 +370,19 @@ export class Repository {
             .all<Row>()
         : Promise.resolve({ results: [] }),
     ]);
+
+    const evidenceByLocation = new Map<string, LocationEvidence[]>();
+    for (const row of evidenceResult.results ?? []) {
+      const evidence = this.mapLocationEvidence(row);
+      const group = evidenceByLocation.get(evidence.location_id) ?? [];
+      group.push(evidence);
+      evidenceByLocation.set(evidence.location_id, group);
+    }
+    const withEvidence = (location: PropertyLocation): PropertyLocation => ({
+      ...location,
+      evidence: evidenceByLocation.get(location.id) ?? [],
+    });
+    if (property.location) property.location = withEvidence(property.location);
 
     property.metadata = (metadataResult.results ?? []).map(
       (row): PropertyMetadata => ({
@@ -380,7 +442,10 @@ export class Repository {
     return {
       ...property,
       locations: (locationsResult.results ?? []).map((row) =>
-        this.mapLocation(row),
+        withEvidence(this.mapLocation(row)),
+      ),
+      photos: (photosResult.results ?? []).map((row) =>
+        this.mapPropertyPhoto(row),
       ),
       comments: (commentsResult.results ?? []).map((row): PropertyComment => ({
         id: asString(row.id),
@@ -1654,40 +1719,118 @@ export class Repository {
   }
 
   async listLocations(propertyId: string): Promise<PropertyLocation[]> {
-    await this.propertyRow(propertyId);
-    const result = await this.db
-      .prepare(
-        "SELECT * FROM property_locations WHERE property_id = ? ORDER BY created_at DESC",
-      )
-      .bind(propertyId)
-      .all<Row>();
-    return (result.results ?? []).map((row) => this.mapLocation(row));
+    return (await this.getProperty(propertyId)).locations;
   }
 
-  async addLocation(
+  async assertLocationEvidence(
+    propertyId: string,
+    evidence: LocationEvidenceInput[],
+  ): Promise<void> {
+    const tables = {
+      listing: "property_urls",
+      observation: "listing_observations",
+      photo: "property_photos",
+    } as const;
+    for (const item of evidence) {
+      const row = await this.db
+        .prepare(
+          `SELECT id FROM ${tables[item.type]} WHERE id = ? AND property_id = ?`,
+        )
+        .bind(item.reference, propertyId)
+        .first<Row>();
+      if (!row) {
+        throw new ValidationError(
+          "Chaque preuve doit être explicitement associée au bien",
+          { type: item.type },
+        );
+      }
+    }
+  }
+
+  async addPhoto(
+    propertyId: string,
+    input: PhotoCreateInput,
+  ): Promise<PropertyDetail> {
+    await this.propertyRow(propertyId);
+    if (input.url_id) {
+      const listing = await this.db
+        .prepare(
+          "SELECT id FROM property_urls WHERE id = ? AND property_id = ?",
+        )
+        .bind(input.url_id, propertyId)
+        .first<Row>();
+      if (!listing)
+        throw new ValidationError(
+          "L’annonce de la photo n’appartient pas au bien",
+        );
+    }
+    const duplicate = await this.db
+      .prepare(
+        "SELECT id FROM property_photos WHERE property_id = ? AND url = ?",
+      )
+      .bind(propertyId, input.url)
+      .first<Row>();
+    if (duplicate) throw new ConflictError("Cette photo est déjà associée");
+    const id = crypto.randomUUID();
+    const timestamp = now();
+    try {
+      const results = await this.db.batch([
+        this.db
+          .prepare(
+            `INSERT INTO property_photos (
+              id, property_id, url_id, url, position, caption, created_at
+            ) SELECT ?, ?, ?, ?, ?, ?, ?
+            WHERE EXISTS (SELECT 1 FROM properties WHERE id = ? AND version = ?)`,
+          )
+          .bind(
+            id,
+            propertyId,
+            input.url_id,
+            input.url,
+            input.position,
+            input.caption,
+            timestamp,
+            propertyId,
+            input.version,
+          ),
+        bumpDataVersion(this.db, { id: propertyId, version: input.version }),
+        this.db
+          .prepare(
+            "UPDATE properties SET version = version + 1, updated_at = ? WHERE id = ? AND version = ?",
+          )
+          .bind(timestamp, propertyId, input.version),
+      ]);
+      if (results[results.length - 1]?.meta.changes !== 1)
+        throw new ConflictError("La version du bien a changé");
+    } catch (error) {
+      if (error instanceof ConflictError) throw error;
+      throw new ConflictError("Cette photo est déjà associée");
+    }
+    return this.getProperty(propertyId);
+  }
+
+  private async locationStatements(
     propertyId: string,
     input: UserLocationInput | AgentLocationInput,
     author: Author,
-  ): Promise<PropertyDetail> {
+    id: string,
+    timestamp: string,
+  ): Promise<{
+    statements: D1PreparedStatement[];
+    status: LocationStatus;
+  }> {
     const property = await this.getProperty(propertyId);
-    const current = property.location;
+    if (property.version !== input.version)
+      throw new ConflictError("La version du bien a changé");
     const isUser = author === "user";
     const userInput = input as UserLocationInput;
     const requestedRadius = input.uncertainty_radius_m ?? null;
-    const status: LocationStatus = isUser
-      ? "current"
-      : current?.verified_by_user || requestedRadius === null
-        ? "proposed"
-        : "current";
+    const status: LocationStatus = isUser ? "current" : "proposed";
     if (status === "current" && requestedRadius === null)
       throw new ValidationError("Une localisation courante exige un rayon");
-    if (
-      !isUser &&
-      status === "current" &&
-      (requestedRadius === null || requestedRadius <= 0)
-    ) {
+    if (!isUser && requestedRadius !== null && requestedRadius <= 0) {
       throw new ValidationError(
-        "L’agent doit fournir un rayon strictement positif",
+        "Un rayon agent non nul doit être strictement positif",
       );
     }
     const verified = isUser ? userInput.verified_by_user : false;
@@ -1696,8 +1839,7 @@ export class Repository {
         "Un rayon nul exige une localisation manuelle vérifiée explicitement",
       );
     }
-    const id = crypto.randomUUID();
-    const timestamp = now();
+    await this.assertLocationEvidence(propertyId, input.evidence);
     const guard =
       "EXISTS (SELECT 1 FROM properties WHERE id = ? AND version = ?)";
     const statements: D1PreparedStatement[] = [];
@@ -1708,30 +1850,23 @@ export class Repository {
             `UPDATE property_locations SET status = 'historical' WHERE property_id = ? AND status = 'current' AND ${guard}`,
           )
           .bind(propertyId, propertyId, input.version),
-      );
-      statements.push(
         this.db
           .prepare(
-            `UPDATE property_locations SET status = 'rejected', reviewed_at = ?, review_note = ?
-        WHERE property_id = ? AND status = 'proposed' AND ${guard}`,
+            `UPDATE property_locations SET status = 'rejected', reviewed_at = ?, review_note = 'superseded_by_user'
+            WHERE property_id = ? AND status = 'proposed' AND ${guard}`,
           )
-          .bind(
-            timestamp,
-            isUser ? "superseded_by_user" : "superseded_by_location",
-            propertyId,
-            propertyId,
-            input.version,
-          ),
+          .bind(timestamp, propertyId, propertyId, input.version),
       );
     }
     statements.push(
       this.db
         .prepare(
           `INSERT INTO property_locations (
-        id, property_id, normalized_address, latitude, longitude, uncertainty_radius_m, precision,
-        source, source_reference, reason, status, reported_confidence, validated_confidence,
-        verified_by_user, author, created_at, reviewed_at, review_note
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL)`,
+            id, property_id, normalized_address, latitude, longitude, uncertainty_radius_m, precision,
+            source, source_reference, reason, status, reported_confidence, validated_confidence,
+            verified_by_user, author, created_at, reviewed_at, review_note
+          ) SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL
+          WHERE EXISTS (SELECT 1 FROM properties WHERE id = ? AND version = ?)`,
         )
         .bind(
           id,
@@ -1750,7 +1885,36 @@ export class Repository {
           verified ? 1 : 0,
           author,
           timestamp,
+          propertyId,
+          input.version,
         ),
+    );
+    for (const evidence of input.evidence) {
+      statements.push(
+        this.db
+          .prepare(
+            `INSERT INTO property_location_evidence (
+              location_id, evidence_type, reference, detail, created_at
+            ) SELECT ?, ?, ?, ?, ?
+            WHERE EXISTS (
+              SELECT 1 FROM property_locations l
+              JOIN properties p ON p.id = l.property_id
+              WHERE l.id = ? AND p.id = ? AND p.version = ?
+            )`,
+          )
+          .bind(
+            id,
+            evidence.type,
+            evidence.reference,
+            evidence.detail,
+            timestamp,
+            id,
+            propertyId,
+            input.version,
+          ),
+      );
+    }
+    statements.push(
       bumpDataVersion(this.db, { id: propertyId, version: input.version }),
       this.db
         .prepare(
@@ -1758,11 +1922,62 @@ export class Repository {
         )
         .bind(timestamp, propertyId, input.version),
     );
+    return { statements, status };
+  }
+
+  async addLocation(
+    propertyId: string,
+    input: UserLocationInput | AgentLocationInput,
+    author: Author,
+  ): Promise<PropertyDetail> {
+    const id = crypto.randomUUID();
+    const { statements, status } = await this.locationStatements(
+      propertyId,
+      input,
+      author,
+      id,
+      now(),
+    );
     const results = await this.db.batch(statements);
     if (results[results.length - 1]?.meta.changes !== 1)
       throw new ConflictError("La version du bien a changé");
     if (status === "current") await this.enqueueForLocation(id);
     return this.getProperty(propertyId);
+  }
+
+  async addAddressEnrichmentProposal(
+    propertyId: string,
+    input: AgentLocationInput,
+    idempotencyKey: string,
+    requestHash: string,
+  ): Promise<{ property: PropertyDetail; locationId: string }> {
+    const id = crypto.randomUUID();
+    const timestamp = now();
+    const { statements } = await this.locationStatements(
+      propertyId,
+      input,
+      "agent",
+      id,
+      timestamp,
+    );
+    const versionStatements = statements.splice(-2);
+    statements.push(
+      this.db
+        .prepare(
+          `INSERT INTO address_enrichment_proposals (
+            property_id, location_id, idempotency_key, request_hash, created_at
+          ) SELECT ?, ?, ?, ?, ?
+          WHERE EXISTS (
+            SELECT 1 FROM property_locations WHERE id = ? AND status = 'proposed'
+          )`,
+        )
+        .bind(propertyId, id, idempotencyKey, requestHash, timestamp, id),
+      ...versionStatements,
+    );
+    const results = await this.db.batch(statements);
+    if (results[results.length - 1]?.meta.changes !== 1)
+      throw new ConflictError("La version du bien a changé");
+    return { property: await this.getProperty(propertyId), locationId: id };
   }
 
   async reviewLocation(
@@ -1782,6 +1997,7 @@ export class Repository {
     const guard =
       "EXISTS (SELECT 1 FROM properties WHERE id = ? AND version = ?)";
     const statements: D1PreparedStatement[] = [];
+    let reviewStatementIndex = 0;
     if (input.action === "accept") {
       const radius =
         input.uncertainty_radius_m ?? proposal.uncertainty_radius_m;
@@ -1803,10 +2019,14 @@ export class Repository {
             `UPDATE property_locations SET status = 'historical' WHERE property_id = ? AND status = 'current' AND ${guard}`,
           )
           .bind(propertyId, propertyId, input.version),
+      );
+      reviewStatementIndex = statements.length;
+      statements.push(
         this.db
           .prepare(
             `UPDATE property_locations SET status = 'current', uncertainty_radius_m = ?, validated_confidence = ?,
-          verified_by_user = ?, reviewed_at = ?, review_note = ? WHERE id = ? AND status = 'proposed' AND ${guard}`,
+            verified_by_user = ?, reviewed_at = ?, review_note = ?
+            WHERE id = ? AND status = 'proposed' AND ${guard}`,
           )
           .bind(
             radius,
@@ -1818,19 +2038,52 @@ export class Repository {
             propertyId,
             input.version,
           ),
+      );
+    } else if (input.action === "modify") {
+      const radius =
+        input.uncertainty_radius_m === undefined
+          ? proposal.uncertainty_radius_m
+          : input.uncertainty_radius_m;
+      if (radius === null || radius <= 0) {
+        throw new ValidationError(
+          "Une correction incertaine conserve un rayon strictement positif",
+        );
+      }
+      statements.push(
         this.db
           .prepare(
-            `UPDATE property_locations SET status = 'rejected', reviewed_at = ?, review_note = 'superseded_by_user'
-          WHERE property_id = ? AND status = 'proposed' AND id <> ? AND ${guard}`,
+            `UPDATE property_locations SET normalized_address = ?, latitude = ?, longitude = ?,
+            uncertainty_radius_m = ?, precision = ?, source_reference = ?, reason = ?,
+            reported_confidence = ?, validated_confidence = NULL, verified_by_user = 0,
+            reviewed_at = ?, review_note = ?
+            WHERE id = ? AND status = 'proposed' AND ${guard}`,
           )
-          .bind(timestamp, propertyId, locationId, propertyId, input.version),
+          .bind(
+            input.normalized_address ?? proposal.normalized_address,
+            input.latitude ?? proposal.latitude,
+            input.longitude ?? proposal.longitude,
+            radius,
+            input.precision ?? proposal.precision,
+            input.source_reference === undefined
+              ? proposal.source_reference
+              : input.source_reference,
+            input.reason ?? proposal.reason,
+            input.reported_confidence === undefined
+              ? proposal.reported_confidence
+              : input.reported_confidence,
+            timestamp,
+            input.review_note ?? "corrected_by_user",
+            locationId,
+            propertyId,
+            input.version,
+          ),
       );
     } else {
       statements.push(
         this.db
           .prepare(
             `UPDATE property_locations SET status = 'rejected', reviewed_at = ?, review_note = ?
-        WHERE id = ? AND status = 'proposed' AND ${guard}`,
+            WHERE id = ? AND status = 'proposed' AND ${guard}`,
           )
           .bind(
             timestamp,
@@ -1850,8 +2103,11 @@ export class Repository {
         .bind(timestamp, propertyId, input.version),
     );
     const results = await this.db.batch(statements);
-    if (results[results.length - 1]?.meta.changes !== 1)
-      throw new ConflictError("La version du bien a changé");
+    if (
+      results[reviewStatementIndex]?.meta.changes !== 1 ||
+      results[results.length - 1]?.meta.changes !== 1
+    )
+      throw new ConflictError("La proposition ou la version du bien a changé");
     if (input.action === "accept") await this.enqueueForLocation(locationId);
     return this.getProperty(propertyId);
   }

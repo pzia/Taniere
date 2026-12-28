@@ -163,7 +163,7 @@ describe("localisations versionnées", () => {
     });
   });
 
-  it("remplace une position libre et conserve l’ancienne dans l’historique", async () => {
+  it("conserve une position libre et crée seulement une proposition agent", async () => {
     const property = await repository.createProperty(
       propertyCreateSchema.parse(base),
       "user",
@@ -179,7 +179,7 @@ describe("localisations versionnées", () => {
       "user",
     );
     const oldId = current.location!.id;
-    const replaced = await repository.addLocation(
+    const proposed = await repository.addLocation(
       current.id,
       agentLocationSchema.parse({
         ...location,
@@ -191,11 +191,14 @@ describe("localisations versionnées", () => {
       }),
       "agent",
     );
-    expect(replaced.location!.id).not.toBe(oldId);
-    expect(replaced.location!.uncertainty_radius_m).toBe(100);
-    expect(replaced.locations.find((item) => item.id === oldId)?.status).toBe(
-      "historical",
+    expect(proposed.location!.id).toBe(oldId);
+    expect(proposed.location!.uncertainty_radius_m).toBe(300);
+    expect(proposed.locations.find((item) => item.id === oldId)?.status).toBe(
+      "current",
     );
+    expect(
+      proposed.locations.find((item) => item.status === "proposed"),
+    ).toMatchObject({ uncertainty_radius_m: 100, author: "agent" });
   });
 
   it("refuse d’accepter une proposition sans rayon", async () => {

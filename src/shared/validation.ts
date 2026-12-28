@@ -249,6 +249,59 @@ export const propertyFiltersSchema = z
     }
   });
 
+export const locationEvidenceInputSchema = z
+  .object({
+    type: z.enum(["listing", "observation", "photo"]),
+    reference: z.string().uuid(),
+    detail: z.string().trim().max(2000).nullable().optional().default(null),
+  })
+  .strict();
+
+function evidenceArraySchema(minimum: number) {
+  return z
+    .array(locationEvidenceInputSchema)
+    .min(minimum)
+    .max(20)
+    .superRefine((evidence, context) => {
+      const keys = evidence.map((item) => `${item.type}:${item.reference}`);
+      if (new Set(keys).size !== keys.length) {
+        context.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: "Chaque preuve ne peut être associée qu’une seule fois",
+          path: ["evidence"],
+        });
+      }
+    });
+}
+
+const photoUrlSchema = z
+  .string()
+  .trim()
+  .max(1000)
+  .refine((value) => {
+    try {
+      const url = new URL(value);
+      return (
+        url.protocol === "https:" && url.username === "" && url.password === ""
+      );
+    } catch {
+      return false;
+    }
+  }, "Une URL HTTPS sans identifiant intégré est requise");
+
+export const photoInputSchema = z
+  .object({
+    url_id: z.string().uuid().nullable().optional().default(null),
+    url: photoUrlSchema,
+    caption: z.string().trim().min(1).max(500),
+    position: z.number().int().min(0).max(1000).optional().default(0),
+  })
+  .strict();
+
+export const photoCreateSchema = photoInputSchema.extend({
+  version: z.number().int().positive(),
+});
+
 export const locationInputSchema = z
   .object({
     normalized_address: z.string().trim().min(1).max(500),
@@ -272,6 +325,7 @@ export const locationInputSchema = z
       .finite()
       .nullable()
       .optional(),
+    evidence: evidenceArraySchema(0).optional().default([]),
     validated_confidence: z
       .number()
       .min(0)
@@ -302,7 +356,7 @@ export const agentLocationSchema = locationInputSchema
 export const locationReviewSchema = z
   .object({
     version: z.number().int().positive(),
-    action: z.enum(["accept", "reject"]),
+    action: z.enum(["accept", "reject", "modify"]),
     uncertainty_radius_m: z
       .number()
       .int()
@@ -318,9 +372,58 @@ export const locationReviewSchema = z
       .nullable()
       .optional(),
     verified_by_user: z.boolean().optional().default(false),
+    normalized_address: z.string().trim().min(1).max(500).optional(),
+    latitude: z.number().min(-90).max(90).finite().optional(),
+    longitude: z.number().min(-180).max(180).finite().optional(),
+    precision: z
+      .enum(["approximate", "interpolated", "rooftop", "manual"])
+      .optional(),
+    source_reference: z.string().trim().max(500).nullable().optional(),
+    reason: z.string().trim().min(1).max(1000).optional(),
+    reported_confidence: z
+      .number()
+      .min(0)
+      .max(1)
+      .finite()
+      .nullable()
+      .optional(),
     review_note: z.string().trim().max(1000).optional(),
   })
-  .strict();
+  .strict()
+  .superRefine((value, context) => {
+    if ((value.latitude === undefined) !== (value.longitude === undefined)) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "Latitude et longitude doivent être corrigées ensemble",
+        path: ["latitude"],
+      });
+    }
+  });
+
+export const addressEnrichmentSchema = z
+  .object({
+    property_id: z.string().uuid(),
+    version: z.number().int().positive(),
+    candidate_address: z.string().trim().min(3).max(500),
+    uncertainty_radius_m: z.number().int().positive().max(10_000_000),
+    reported_confidence: z.number().min(0).max(1).finite(),
+    justification: z.string().trim().min(1).max(1000),
+    evidence: evidenceArraySchema(1),
+    idempotency_key: z.string().trim().min(8).max(200),
+    latitude: z.number().min(-90).max(90).finite().optional(),
+    longitude: z.number().min(-180).max(180).finite().optional(),
+    precision: z.enum(["approximate", "interpolated", "rooftop"]).optional(),
+  })
+  .strict()
+  .superRefine((value, context) => {
+    if ((value.latitude === undefined) !== (value.longitude === undefined)) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "Latitude et longitude doivent être fournies ensemble",
+        path: ["latitude"],
+      });
+    }
+  });
 
 export const destinationInputBaseSchema = z
   .object({

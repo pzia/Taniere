@@ -86,7 +86,7 @@ const locationFields = {
     minimum: 1,
     maximum: 10_000_000,
     description:
-      "Strictement positif pour un remplacement direct ; null crée une proposition",
+      "Strictement positif lorsqu’il est fourni ; null est possible pour une proposition à compléter. Toute écriture agent reste proposed",
   },
   precision: {
     type: "string",
@@ -158,7 +158,7 @@ export const MCP_TOOL_DEFINITIONS: McpToolDefinition[] = [
   },
   {
     name: "get_property",
-    description: `${read("properties")} Retourne le détail, les deux notes, les commentaires, les URL et tout l’historique des localisations avec rayons et scores.`,
+    description: `${read("properties")} Retourne le détail, les deux notes, les commentaires, les URL, les photos explicitement associées et tout l’historique des localisations avec preuves, rayons et scores.`,
     inputSchema: {
       type: "object",
       properties: { id },
@@ -311,7 +311,7 @@ export const MCP_TOOL_DEFINITIONS: McpToolDefinition[] = [
   },
   {
     name: "update_property_location",
-    description: `${write("locations")} Remplace une position libre avec rayon > 0 ou crée une proposition. Sur position vérifiée, crée toujours une proposition sans effet sur la carte ni les temps.`,
+    description: `${write("locations")} Crée toujours une localisation proposed côté agent, sans remplacer la position courante ni modifier les temps. Seul l’utilisateur peut accepter, corriger ou refuser dans l’application.`,
     inputSchema: {
       type: "object",
       properties: { id, ...locationFields },
@@ -324,6 +324,66 @@ export const MCP_TOOL_DEFINITIONS: McpToolDefinition[] = [
         "precision",
         "source",
         "reason",
+      ],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "propose_address_enrichment",
+    description: `${write("locations")} Propose une adresse à partir de preuves UUID explicitement associées au bien. Utilise les coordonnées fournies ou search_address, exige un rayon > 0 et un score déclaré, puis crée seulement une localisation proposed idempotente avec la mention « Score déclaré, non validé ». Aucun scraping, aucune photo ajoutée et aucune position current remplacée.`,
+    inputSchema: {
+      type: "object",
+      properties: {
+        property_id: id,
+        version,
+        candidate_address: { type: "string", minLength: 3, maxLength: 500 },
+        uncertainty_radius_m: {
+          type: "integer",
+          minimum: 1,
+          maximum: 10_000_000,
+        },
+        reported_confidence: {
+          type: "number",
+          minimum: 0,
+          maximum: 1,
+          description: "Score déclaré, non validé par l’agent",
+        },
+        justification: { type: "string", minLength: 1, maxLength: 1000 },
+        evidence: {
+          type: "array",
+          minItems: 1,
+          maxItems: 20,
+          items: {
+            type: "object",
+            properties: {
+              type: {
+                type: "string",
+                enum: ["listing", "observation", "photo"],
+              },
+              reference: { type: "string", format: "uuid" },
+              detail: { type: ["string", "null"], maxLength: 2000 },
+            },
+            required: ["type", "reference"],
+            additionalProperties: false,
+          },
+        },
+        idempotency_key: { type: "string", minLength: 8, maxLength: 200 },
+        latitude: { type: "number", minimum: -90, maximum: 90 },
+        longitude: { type: "number", minimum: -180, maximum: 180 },
+        precision: {
+          type: "string",
+          enum: ["approximate", "interpolated", "rooftop"],
+        },
+      },
+      required: [
+        "property_id",
+        "version",
+        "candidate_address",
+        "uncertainty_radius_m",
+        "reported_confidence",
+        "justification",
+        "evidence",
+        "idempotency_key",
       ],
       additionalProperties: false,
     },
