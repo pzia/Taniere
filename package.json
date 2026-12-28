@@ -16,7 +16,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "docs:sync": "node scripts/sync-agent-docs.mjs",
-    "docs:check": "node scripts/sync-agent-docs.mjs --check",
+    "docs:check": "node scripts/sync-agent-docs.mjs --check && node scripts/check-specifications.mjs",
     "db:migrate:local": "wrangler d1 migrations apply taniere --local",
     "db:check-migrations": "node scripts/check-migrations.mjs",
     "backup:d1": "node scripts/backup-d1.mjs",
