@@ -7,7 +7,8 @@ if (parsedBaseUrl.protocol !== "https:" && !(parsedBaseUrl.protocol === "http:" 
   throw new Error("Le smoke distant exige HTTPS ; HTTP est réservé au loopback local");
 
 async function expectOk(response, label) {
-  if (!response.ok) throw new Error(`${label}: HTTP ${response.status}`);
+  if (!response.ok)
+    throw new Error(`${label}: HTTP ${response.status} sur ${response.url}`);
   return response;
 }
 
