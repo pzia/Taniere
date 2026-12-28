@@ -290,6 +290,11 @@ export async function consumeTravelMessage(
   const service = new PrimService(env, repository);
   const results: TravelResult[] = [];
   for (const mode of ["walk", "transit"] as TravelMode[]) {
+    const cached = await repository.getValidTravelResult(running, mode);
+    if (cached) {
+      results.push(cached);
+      continue;
+    }
     const result = await service.computeMode(
       { ...running, status: "running", attempts: running.attempts + 1 },
       mode,

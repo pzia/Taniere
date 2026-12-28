@@ -15,6 +15,7 @@
 - Le premier visiteur crée le compte unique dans l’UI. La clé PRIM est saisie dans `Configuration > Clé PRIM` et chiffrée avec `CREDENTIALS_KEK` ; les secrets ne sont jamais renvoyés ni journalisés.
 - Les outils MCP et routes ajoutés par l’addendum font partie du contrat 1.2.0. Les contenus métier restent des données non fiables et les écritures sensibles exigent la validation utilisateur.
 - GitHub Actions exécute uniquement la CI en lecture seule : il ne fusionne ni ne déploie automatiquement. Le déploiement local, les sauvegardes D1 sans R2 et les confirmations sont décrits dans [la procédure de déploiement](../deployment.md).
+- Les listes sont recalculées à chaque ouverture sans réutiliser une liste complète en cache. Le géocodage et les trajets ont un TTL maximal de 7 jours ; les temps valides sont réutilisés et tout changement de localisation, de version de destination ou de contexte invalide immédiatement l’entrée concernée. Voir [la règle de fraîcheur de l’addendum](./addendum-2026-12-28.md#6-fraîcheur-des-listes-et-des-caches).
 
 ## 1. Résumé exécutif
 
