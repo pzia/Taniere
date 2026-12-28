@@ -1,7 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Env } from "../src/worker/env";
 import type { Repository } from "../src/worker/repository";
-import { PrimService } from "../src/worker/travel";
+import {
+  formatPrimDateTime,
+  PrimService,
+  primJourneyParameters,
+} from "../src/worker/travel";
 import {
   classifyPrimFailure,
   sanitizePrimText,
@@ -18,7 +22,7 @@ beforeEach(async () => {
   database = await createTestDatabase();
   env = testEnv(database.db);
   env.PRIM_API_KEY = "cle-prim-secrete-de-test";
-  env.PRIM_BASE_URL = "https://prim.example/marketplace/v2";
+  env.PRIM_BASE_URL = "https://prim.example/marketplace/v2/navitia";
   repository = {
     getCachedGeocode: async () => null,
     setCachedGeocode: async () => undefined,
@@ -43,6 +47,54 @@ function diagnosticLog(): Record<string, unknown> {
   expect(call).toBeDefined();
   return JSON.parse(String(call?.[1])) as Record<string, unknown>;
 }
+
+describe("paramètres Navitia PRIM", () => {
+  const coordinates = {
+    locationLongitude: 2.268,
+    locationLatitude: 48.884,
+    destinationLongitude: 2.312,
+    destinationLatitude: 48.875,
+  };
+
+  it("formate la date en heure de Paris en hiver comme en été", () => {
+    expect(formatPrimDateTime(new Date("2027-01-05T07:30:00Z"))).toBe(
+      "20270105T083000",
+    );
+    expect(formatPrimDateTime(new Date("2027-07-05T06:30:00Z"))).toBe(
+      "20270705T083000",
+    );
+  });
+
+  it("reproduit les paramètres multimodaux du script validé", () => {
+    const parameters = primJourneyParameters(
+      coordinates,
+      new Date("2027-01-05T07:00:00Z"),
+      "transit",
+    );
+    expect(Object.fromEntries(parameters)).toEqual({
+      from: "2.268;48.884",
+      to: "2.312;48.875",
+      datetime: "20270105T080000",
+      datetime_represents: "departure",
+      data_freshness: "base_schedule",
+      count: "3",
+      "first_section_mode[]": "walking",
+      "last_section_mode[]": "walking",
+    });
+    expect(parameters.has("direct_path")).toBe(false);
+  });
+
+  it("conserve une marche seule distincte du multimodal", () => {
+    const parameters = primJourneyParameters(
+      coordinates,
+      new Date("2027-01-05T07:00:00Z"),
+      "walk",
+    );
+    expect(parameters.get("direct_path")).toBe("only");
+    expect(parameters.get("first_section_mode[]")).toBe("walking");
+    expect(parameters.get("last_section_mode[]")).toBe("walking");
+  });
+});
 
 describe("diagnostics PRIM assainis", () => {
   it("masque les secrets dans les URL et les extraits bornés", () => {

@@ -10,17 +10,17 @@ const [initial, addendum, readme, deployment] = await Promise.all([
 
 const required = [
   [initial, "**Version :** 0.7 — archive historique", "statut historique de la spécification initiale"],
-  [initial, "## Contrat applicable — API/docs 1.3.0", "contrat courant 1.3.0"],
+  [initial, "## Contrat applicable — API/docs 1.4.0", "contrat courant 1.4.0"],
   [initial, "`bedrooms` est nullable", "chambres nullable"],
   [initial, "`listing_observations`", "observations sourcées"],
   [initial, "non destructive", "fusions non destructives"],
   [initial, "GitHub Actions exécute uniquement la CI en lecture seule", "absence de déploiement GitHub Actions"],
   [addendum, "`bedrooms` est nullable", "règle des chambres dans l’addendum"],
   [addendum, "`property_merge_proposals`", "règle des fusions dans l’addendum"],
-  [addendum, "PRIM est désactivé", "mobilité sans PRIM dans l’addendum"],
+  [addendum, "PRIM est le fournisseur unique", "mobilité PRIM dans l’addendum"],
   [addendum, "sans R2", "sauvegardes locales dans l’addendum"],
   [readme, "archive historique 0.7", "lien vers l’archive dans le README"],
-  [readme, "contrat applicable est API/docs 1.3.0", "version courante dans le README"],
+  [readme, "contrat applicable est API/docs 1.4.0", "version courante dans le README"],
   [deployment, "npm run update:deploy", "commande de mise à jour documentée"],
 ];
 
@@ -37,4 +37,4 @@ for (const [content, link, label] of [
   if (!content.includes(link)) throw new Error(`Lien documentaire absent : ${label}`);
 }
 
-console.log("Specifications alignées : archive 0.7, contrat 1.3.0 et liens de déploiement valides.");
+console.log("Specifications alignées : archive 0.7, contrat 1.4.0 et liens de déploiement valides.");

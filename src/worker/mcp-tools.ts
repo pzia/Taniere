@@ -229,7 +229,7 @@ export const MCP_TOOL_DEFINITIONS: McpToolDefinition[] = [
   },
   {
     name: "search_address",
-    description: `${read("locations")} Recherche des candidats de géocodage via le cache D1 puis le fournisseur BAN configuré. Ne remplace pas à elle seule une localisation et exige une revue des résultats ambigus.`,
+    description: `${read("locations")} Recherche des candidats de géocodage via le cache D1 puis PRIM Navitia. Ne remplace pas à elle seule une localisation et exige une revue des résultats ambigus.`,
     inputSchema: {
       type: "object",
       properties: { query: { type: "string", minLength: 3, maxLength: 200 } },
