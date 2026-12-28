@@ -420,6 +420,27 @@ export const MCP_TOOL_DEFINITIONS: McpToolDefinition[] = [
     },
   },
   {
+    name: "detect_listing_photo_urls",
+    description: `${write("locations")} Déclenche une requête externe approuvée vers une annonce HTTPS et retourne les URL candidates sans modifier le bien, ses photos ou sa couverture. Blacklist DNS/IP, redirections limitées, timeout et taille maximale ; aucun cookie. Même clé et même corps : rejoue le résultat sans nouvelle requête.`,
+    inputSchema: {
+      type: "object",
+      properties: {
+        id,
+        url: {
+          type: "string",
+          format: "uri",
+          pattern: "^https://",
+          maxLength: 1000,
+        },
+        url_id: { type: ["string", "null"], format: "uuid", default: null },
+        max_urls: { type: "integer", minimum: 1, maximum: 50, default: 20 },
+        idempotency_key: { type: "string", minLength: 8, maxLength: 200 },
+      },
+      required: ["id", "url", "idempotency_key"],
+      additionalProperties: false,
+    },
+  },
+  {
     name: "add_property_photo",
     description: `${write("locations")} Ajoute une URL HTTPS explicitement approuvée, sans identifiant intégré, avec texte alternatif et auteur agent. La source est conservée par l’URL et l’annonce url_id facultative. Aucun appel distant ne vérifie le MIME, la taille ou la disponibilité. Même clé et même corps : retourne le résultat initial ; corps différent : conflit. set_as_cover sélectionne la couverture dans la même transaction versionnée.`,
     inputSchema: {
@@ -428,6 +449,7 @@ export const MCP_TOOL_DEFINITIONS: McpToolDefinition[] = [
         id,
         version,
         url_id: { type: ["string", "null"], format: "uuid", default: null },
+        detection_id: { type: ["string", "null"], format: "uuid" },
         url: {
           type: "string",
           format: "uri",

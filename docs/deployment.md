@@ -105,6 +105,12 @@ En cas d’échec du smoke seulement, le Worker revient à la version précéden
 
 La sélection de photo significative est additive et ne crée aucun stockage public. Son affichage utilise l’URL HTTPS explicitement fournie par l’utilisateur, avec `referrerPolicy="no-referrer"` et un repli en cas d’indisponibilité. Après déploiement, recetter sur navigateur réel la photo, son repli, le premier onglet Synthèse, les résumés clavier de la carte et l’absence de déplacement automatique de celle-ci.
 
+### Détection des photos d’annonces
+
+La version API/docs 1.8.0 ajoute la détection à la demande des URL de photos dans le HTML public d’une annonce, depuis la fiche du bien ou via MCP. Une blacklist intégrée bloque les destinations locales, privées, de métadonnées et sensibles ; HTTPS, les redirections, les timeouts et les tailles de réponse sont contrôlés. Pour ajouter des domaines à bloquer, renseigner `LISTING_PHOTO_BLOCKED_DOMAINS` dans `wrangler.jsonc` avec une liste séparée par des virgules, puis committer et déployer : `wrangler.local.jsonc` est régénéré depuis ce fichier. Une valeur vide conserve la blacklist intégrée ; il n’existe pas de whitelist.
+
+La détection ne modifie pas le bien et ne télécharge pas les images candidates dans le Worker. Après déploiement, recetter sur une annonce publique réelle la détection, les redirections, le rendu et le repli des miniatures, la sélection puis la confirmation dans l’UI, ainsi que l’absence d’accès aux adresses internes. Utiliser un bien et une annonce de test sans donnée personnelle ; ne mettre aucun cookie, token ou URL signée dans la configuration ou les tests.
+
 ### Retour arrière du catalogue d’actions
 
 Pour revenir à un Worker sans catalogue, désactiver les actions dans `Configuration > Actions métiers`, conserver les propositions et l’audit, puis déployer la version précédente après un nouvel export D1. Les tables additives ne sont pas supprimées et l’historique reste consultable dans D1. Toute suppression physique exceptionnelle exige une procédure manuelle séparée, une sauvegarde préalable et une approbation humaine ; elle ne fait jamais partie du déploiement ou du rollback automatique.

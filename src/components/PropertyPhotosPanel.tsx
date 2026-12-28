@@ -2,6 +2,7 @@ import { useState } from "react";
 import type { FormEvent } from "react";
 import { api, errorMessage } from "../api";
 import type { PropertyDetail } from "../shared/types";
+import { ListingPhotoDetectionPanel } from "./ListingPhotoDetectionPanel";
 
 interface PropertyPhotosPanelProps {
   property: PropertyDetail;
@@ -53,11 +54,12 @@ export function PropertyPhotosPanel({
       <div>
         <h3>Photos explicitement associées</h3>
         <p className="muted">
-          Ajoutez vous-même une URL HTTPS, sans scraping ni copie d’image. Le
-          texte alternatif et l’annonce source restent consultables dans
-          l’application authentifiée.
+          Ajoutez une URL HTTPS ou détectez des candidates après un clic
+          explicite. Le texte alternatif et l’annonce source restent
+          consultables dans l’application authentifiée, sans copie publique.
         </p>
       </div>
+      <ListingPhotoDetectionPanel property={property} onChanged={onChanged} />
       <form onSubmit={submit} className="stack-form">
         <div className="form-grid">
           <label>

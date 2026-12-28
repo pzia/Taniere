@@ -117,7 +117,8 @@ describe("revue UI de l’enrichissement d’adresse", () => {
     expect(markup).toContain("Texte alternatif");
     expect(markup).toContain("Façade de la fixture");
     expect(markup).toContain("https://images.test/facade.jpg");
-    expect(markup).toContain("sans scraping ni copie");
+    expect(markup).toContain("Détecter les photos de l’annonce");
+    expect(markup).toContain("après un clic explicite");
     expect(markup).not.toContain("<img");
   });
 });

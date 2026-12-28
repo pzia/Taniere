@@ -29,4 +29,5 @@ export interface Env {
   MAX_ACTIVE_DESTINATIONS: string;
   TRAVEL_CACHE_TTL_SECONDS: string;
   GEOCODE_CACHE_TTL_SECONDS: string;
+  LISTING_PHOTO_BLOCKED_DOMAINS?: string;
 }
