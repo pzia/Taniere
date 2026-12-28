@@ -99,8 +99,8 @@ describe("contrat MCP", () => {
       });
       expect(document.body.result?.structuredContent).toMatchObject({
         topic,
-        docs_version: "1.1.0",
-        api_version: "1.1.0",
+        docs_version: "1.2.0",
+        api_version: "1.2.0",
       });
     }
   });

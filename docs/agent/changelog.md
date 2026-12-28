@@ -1,5 +1,11 @@
 # Journal des changements du guide
 
+## docs 1.2.0 — API 1.2.0 — 2026-12-28
+
+- Initialisation atomique du compte unique à la première connexion, sans mot de passe prédéfini.
+- Clé PRIM saisie et remplacée dans l’UI authentifiée, chiffrée AES-GCM et jamais renvoyée par l’API.
+- Bootstrap et mises à jour Cloudflare exécutés localement avec SSO Wrangler, sauvegardes R2 et confirmations.
+
 ## docs 1.1.0 — API 1.1.0 — 2026-12-28
 
 - Statuts `confirmed`, `approximate`, `disputed` et `unknown` pour les chambres, sans conversion de l’inconnu en zéro.

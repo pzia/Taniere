@@ -1,12 +1,15 @@
 import { useCallback, useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import {
+  ApiError,
   api,
+  authStatus,
   errorMessage,
   login,
   logout,
   propertyListPath,
   restoreSession,
+  setup,
 } from "./api";
 import { ExportDialog } from "./components/ExportDialog";
 import { FilterBar } from "./components/FilterBar";
@@ -38,7 +41,9 @@ const DEFAULT_FILTERS: PropertyFilters = {
 export function App() {
   const [authChecking, setAuthChecking] = useState(true);
   const [authenticated, setAuthenticated] = useState(false);
+  const [setupRequired, setSetupRequired] = useState(false);
   const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
   const [properties, setProperties] = useState<Property[]>([]);
   const [statuses, setStatuses] = useState<Status[]>([]);
   const [definitions, setDefinitions] = useState<MetadataDefinition[]>([]);
@@ -92,13 +97,22 @@ export function App() {
 
   useEffect(() => {
     let active = true;
-    restoreSession()
-      .then((valid) => {
-        if (active) setAuthenticated(valid);
-      })
-      .finally(() => {
+    const initialize = async () => {
+      try {
+        const status = await authStatus();
+        if (!active) return;
+        setSetupRequired(status.setupRequired);
+        if (!status.setupRequired) {
+          const valid = await restoreSession();
+          if (active) setAuthenticated(valid);
+        }
+      } catch (caught) {
+        if (active) setError(errorMessage(caught));
+      } finally {
         if (active) setAuthChecking(false);
-      });
+      }
+    };
+    void initialize();
     return () => {
       active = false;
     };
@@ -193,6 +207,27 @@ export function App() {
       setPassword("");
       setAuthenticated(true);
     } catch (caught) {
+      if (caught instanceof ApiError && caught.code === "setup_required")
+        setSetupRequired(true);
+      setError(errorMessage(caught));
+    }
+  };
+
+  const submitSetup = async (event: FormEvent) => {
+    event.preventDefault();
+    setError("");
+    try {
+      await setup(password, confirmPassword);
+      setPassword("");
+      setConfirmPassword("");
+      setSetupRequired(false);
+      setAuthenticated(true);
+    } catch (caught) {
+      if (caught instanceof ApiError && caught.status === 409) {
+        setSetupRequired(false);
+        setPassword("");
+        setConfirmPassword("");
+      }
       setError(errorMessage(caught));
     }
   };
@@ -227,22 +262,61 @@ export function App() {
         <section className="login-card">
           <h1>Taniere</h1>
           <p>Recherche immobilière personnelle à Paris</p>
-          <form onSubmit={submitLogin} className="stack-form">
-            <label>
-              Mot de passe unique
-              <input
-                type="password"
-                required
-                autoFocus
-                autoComplete="current-password"
-                value={password}
-                onChange={(event) => setPassword(event.target.value)}
-              />
-            </label>
-            <button type="submit" className="primary">
-              Se connecter
-            </button>
-          </form>
+          {setupRequired ? (
+            <form onSubmit={submitSetup} className="stack-form">
+              <p className="warning">
+                Première connexion : créez le mot de passe du compte unique.
+                Cette initialisation est définitive sans intervention sur la
+                base D1.
+              </p>
+              <label>
+                Nouveau mot de passe
+                <input
+                  type="password"
+                  required
+                  minLength={12}
+                  maxLength={200}
+                  autoFocus
+                  autoComplete="new-password"
+                  value={password}
+                  onChange={(event) => setPassword(event.target.value)}
+                />
+                <small>Entre 12 et 200 caractères.</small>
+              </label>
+              <label>
+                Confirmer le mot de passe
+                <input
+                  type="password"
+                  required
+                  minLength={12}
+                  maxLength={200}
+                  autoComplete="new-password"
+                  value={confirmPassword}
+                  onChange={(event) => setConfirmPassword(event.target.value)}
+                />
+              </label>
+              <button type="submit" className="primary">
+                Créer le compte et se connecter
+              </button>
+            </form>
+          ) : (
+            <form onSubmit={submitLogin} className="stack-form">
+              <label>
+                Mot de passe unique
+                <input
+                  type="password"
+                  required
+                  autoFocus
+                  autoComplete="current-password"
+                  value={password}
+                  onChange={(event) => setPassword(event.target.value)}
+                />
+              </label>
+              <button type="submit" className="primary">
+                Se connecter
+              </button>
+            </form>
+          )}
           {error && (
             <p className="error" role="alert">
               {error}

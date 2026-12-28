@@ -1,4 +1,4 @@
-import { readFile } from "node:fs/promises";
+import { readFile, readdir } from "node:fs/promises";
 import { Miniflare } from "miniflare";
 import type { Property, PropertyFilters } from "../src/shared/types";
 import type { Env } from "../src/worker/env";
@@ -30,14 +30,21 @@ export async function createTestDatabase(): Promise<{
     ],
   });
   const db = await mf.getD1Database("DB");
-  const migration = await readFile(
-    new URL("../migrations/0001_initial.sql", import.meta.url),
-    "utf8",
-  );
-  for (const statement of migration.split(";")) {
-    const sql = statement.trim();
-    if (!sql || sql.startsWith("PRAGMA")) continue;
-    await db.prepare(sql).run();
+  const migrationFiles = (
+    await readdir(new URL("../migrations/", import.meta.url))
+  )
+    .filter((file) => file.endsWith(".sql"))
+    .sort();
+  for (const file of migrationFiles) {
+    const migration = await readFile(
+      new URL(`../migrations/${file}`, import.meta.url),
+      "utf8",
+    );
+    for (const statement of migration.split(";")) {
+      const sql = statement.trim();
+      if (!sql || sql.startsWith("PRAGMA")) continue;
+      await db.prepare(sql).run();
+    }
   }
   return { db, dispose: () => mf.dispose() };
 }
@@ -54,11 +61,12 @@ export function testEnv(db: D1Database, passwordHash = ""): Env {
     DB: db,
     RATE_LIMITER: rateLimiter,
     AUTH_PASSWORD_HASH: passwordHash,
+    CREDENTIALS_KEK: "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8",
     PRIM_API_KEY: "test",
     PRIM_BASE_URL: "https://prim.invalid",
     PRIM_WALK_VERIFIED: "false",
-    API_VERSION: "1.1.0",
-    DOCS_VERSION: "1.1.0",
+    API_VERSION: "1.2.0",
+    DOCS_VERSION: "1.2.0",
     ENVIRONMENT: "test",
     MAX_ACTIVE_DESTINATIONS: "10",
     TRAVEL_CACHE_TTL_SECONDS: "86400",

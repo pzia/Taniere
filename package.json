@@ -4,6 +4,8 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "bootstrap": "node scripts/bootstrap.mjs",
+    "update:deploy": "node scripts/update-and-deploy.mjs",
     "dev": "wrangler dev --local --env=\"\"",
     "dev:spa": "vite",
     "build": "npm run docs:check && npm run typecheck && vite build && wrangler deploy --dry-run --env=\"\" --outdir .wrangler/dry-run",
@@ -20,6 +22,7 @@
     "backup:d1": "node scripts/backup-d1.mjs",
     "deploy:dry-run": "wrangler deploy --dry-run --env=\"\"",
     "secret:password-hash": "node scripts/generate-password-hash.mjs",
+    "secret:credentials-kek": "node scripts/generate-credentials-kek.mjs",
     "secret:mcp": "node scripts/generate-mcp-secret.mjs",
     "secret:mcp:store": "node scripts/store-mcp-secret.mjs",
     "smoke": "node scripts/smoke.mjs"

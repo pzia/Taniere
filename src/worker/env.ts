@@ -6,8 +6,9 @@ export interface Env {
   ASSETS: Fetcher;
   TRAVEL_QUEUE: Queue<TravelQueueMessage>;
   RATE_LIMITER: DurableObjectNamespace<RateLimiter>;
-  AUTH_PASSWORD_HASH: string;
-  PRIM_API_KEY: string;
+  AUTH_PASSWORD_HASH?: string;
+  PRIM_API_KEY?: string;
+  CREDENTIALS_KEK?: string;
   PRIM_BASE_URL: string;
   PRIM_WALK_VERIFIED?: string;
   API_VERSION: string;

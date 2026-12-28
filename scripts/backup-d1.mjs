@@ -11,6 +11,7 @@ function argument(name, required = true) {
 }
 
 const environment = argument("env");
+const config = argument("config", false);
 const database = argument("database");
 const bucket = argument("bucket");
 const key = argument("key");
@@ -22,9 +23,11 @@ function wrangler(args) {
   if (result.status !== 0) throw new Error(`Échec Wrangler : ${args[0]} ${args[1] ?? ""}`);
 }
 
+const configArgs = config ? ["--config", path.resolve(config)] : [];
+
 try {
-  wrangler(["d1", "export", database, "--remote", "--env", environment, "--output", output, "--skip-confirmation"]);
-  wrangler(["r2", "object", "put", `${bucket}/${key}`, "--file", output, "--remote", "--env", environment, "--content-type", "application/sql", "--force"]);
+  wrangler(["d1", "export", database, "--remote", "--env", environment, ...configArgs, "--output", output, "--skip-confirmation"]);
+  wrangler(["r2", "object", "put", `${bucket}/${key}`, "--file", output, "--remote", "--env", environment, ...configArgs, "--content-type", "application/sql", "--force"]);
   console.log(`Sauvegarde D1 envoyée dans le bucket privé ${bucket}/${key}. Contenu non journalisé.`);
 } finally {
   rmSync(directory, { recursive: true, force: true });

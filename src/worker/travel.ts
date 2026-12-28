@@ -14,6 +14,7 @@ import {
 } from "./db";
 import type { Row } from "./db";
 import type { Env } from "./env";
+import { CredentialService } from "./credentials";
 import { DomainError, RateLimitError, ValidationError } from "./errors";
 import type { Repository } from "./repository";
 import type { TravelJob } from "../shared/types";
@@ -78,7 +79,11 @@ export class PrimService {
     path: string,
     parameters: URLSearchParams,
   ): Promise<unknown> {
-    if (!this.env.PRIM_API_KEY)
+    const apiKey = await new CredentialService(
+      this.env.DB,
+      this.env,
+    ).getPrimApiKey();
+    if (!apiKey)
       throw new DomainError(
         503,
         "prim_not_configured",
@@ -90,7 +95,7 @@ export class PrimService {
     let response: Response;
     try {
       response = await fetch(url, {
-        headers: { Accept: "application/json", apikey: this.env.PRIM_API_KEY },
+        headers: { Accept: "application/json", apikey: apiKey },
         signal: AbortSignal.timeout(10_000),
       });
     } catch {

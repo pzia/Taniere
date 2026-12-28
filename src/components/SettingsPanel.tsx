@@ -21,7 +21,7 @@ interface SettingsPanelProps {
 }
 
 type SettingsTab =
-  "destinations" | "statuses" | "metadata" | "travel" | "access";
+  "destinations" | "statuses" | "metadata" | "travel" | "prim" | "access";
 
 export function SettingsPanel({
   statuses,
@@ -77,6 +77,13 @@ export function SettingsPanel({
         </button>
         <button
           type="button"
+          className={tab === "prim" ? "active" : ""}
+          onClick={() => setTab("prim")}
+        >
+          Clé PRIM
+        </button>
+        <button
+          type="button"
           className={tab === "access" ? "active" : ""}
           onClick={() => setTab("access")}
         >
@@ -101,6 +108,7 @@ export function SettingsPanel({
       {tab === "travel" && (
         <TravelSection jobs={jobs} onChanged={onReferenceChanged} />
       )}
+      {tab === "prim" && <PrimSection />}
       {tab === "access" && <AccessSection />}
     </section>
   );
@@ -661,6 +669,99 @@ function TravelSection({
           </article>
         ))}
       </div>
+      {error && (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
+
+function PrimSection() {
+  const [configured, setConfigured] = useState(false);
+  const [walkVerified, setWalkVerified] = useState(false);
+  const [apiKey, setApiKey] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+
+  const load = useCallback(async () => {
+    try {
+      const result = await api<{ configured: boolean; walkVerified: boolean }>(
+        "/api/integrations/prim",
+      );
+      setConfigured(result.configured);
+      setWalkVerified(result.walkVerified);
+    } catch (caught) {
+      setError(errorMessage(caught));
+    }
+  }, []);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
+    setBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      await api("/api/integrations/prim", {
+        method: "POST",
+        body: { apiKey },
+      });
+      setApiKey("");
+      setConfigured(true);
+      setNotice(
+        "Clé PRIM chiffrée et enregistrée. Elle ne sera plus affichée.",
+      );
+    } catch (caught) {
+      setError(errorMessage(caught));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="stack-form">
+      <p className="muted">
+        État : {configured ? "clé configurée" : "aucune clé configurée"}. La clé
+        est chiffrée dans D1 et jamais renvoyée par l’API. La saisir à nouveau
+        permet de la remplacer.
+      </p>
+      {!walkVerified && (
+        <p className="warning">
+          Les temps de marche PRIM restent désactivés tant que leurs paramètres
+          n’ont pas été validés avec de vraies réponses PRIM.
+        </p>
+      )}
+      <form onSubmit={submit} className="stack-form">
+        <label>
+          {configured ? "Remplacer la clé API PRIM" : "Clé API PRIM"}
+          <input
+            type="password"
+            required
+            maxLength={500}
+            autoComplete="off"
+            value={apiKey}
+            onChange={(event) => setApiKey(event.target.value)}
+          />
+        </label>
+        <button
+          type="submit"
+          className="primary"
+          disabled={busy || !apiKey.trim()}
+        >
+          Chiffrer et enregistrer
+        </button>
+      </form>
+      {notice && (
+        <p className="notice" role="status">
+          {notice}
+        </p>
+      )}
       {error && (
         <p className="error" role="alert">
           {error}

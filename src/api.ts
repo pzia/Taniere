@@ -56,6 +56,24 @@ export async function api<T>(
   return body as T;
 }
 
+export async function authStatus(): Promise<{ setupRequired: boolean }> {
+  return api<{ setupRequired: boolean }>("/api/auth/status", {
+    skipAuthEvent: true,
+  });
+}
+
+export async function setup(
+  password: string,
+  confirmPassword: string,
+): Promise<void> {
+  const result = await api<{ csrfToken: string }>("/api/auth/setup", {
+    method: "POST",
+    body: { password, confirmPassword },
+    skipAuthEvent: true,
+  });
+  setCsrfToken(result.csrfToken);
+}
+
 export async function login(password: string): Promise<void> {
   const result = await api<{ csrfToken: string }>("/api/auth/login", {
     method: "POST",

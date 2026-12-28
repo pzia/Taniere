@@ -24,8 +24,7 @@ export interface AgentKeyMetadata {
   expires_at: string | null;
 }
 
-function randomToken(): string {
-  const bytes = crypto.getRandomValues(new Uint8Array(32));
+function encodeBase64Url(bytes: Uint8Array): string {
   let binary = "";
   for (const byte of bytes) binary += String.fromCharCode(byte);
   return btoa(binary)
@@ -34,10 +33,33 @@ function randomToken(): string {
     .replace(/=+$/g, "");
 }
 
+function randomToken(): string {
+  return encodeBase64Url(crypto.getRandomValues(new Uint8Array(32)));
+}
+
 function decodeBase64Url(value: string): Uint8Array {
   const base64 = value.replace(/-/g, "+").replace(/_/g, "/");
   const binary = atob(base64 + "=".repeat((4 - (base64.length % 4)) % 4));
   return Uint8Array.from(binary, (character) => character.charCodeAt(0));
+}
+
+export async function hashPassword(password: string): Promise<string> {
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const key = await crypto.subtle.importKey(
+    "raw",
+    new TextEncoder().encode(password),
+    "PBKDF2",
+    false,
+    ["deriveBits"],
+  );
+  const hash = new Uint8Array(
+    await crypto.subtle.deriveBits(
+      { name: "PBKDF2", hash: "SHA-256", salt, iterations: 600_000 },
+      key,
+      256,
+    ),
+  );
+  return `pbkdf2_sha256$600000$${encodeBase64Url(salt)}$${encodeBase64Url(hash)}`;
 }
 
 function constantTimeEqual(left: Uint8Array, right: Uint8Array): boolean {
@@ -106,14 +128,17 @@ export class AuthService {
     }
   }
 
-  async verifyPassword(password: string): Promise<boolean> {
-    const encoded = this.env.AUTH_PASSWORD_HASH;
-    if (!encoded)
-      throw new DomainError(
-        503,
-        "auth_not_configured",
-        "Authentification non configurée",
-      );
+  async isSetupRequired(): Promise<boolean> {
+    const user = await this.db
+      .prepare("SELECT id FROM user_credentials WHERE id = 1")
+      .first<Row>();
+    return !user && !this.env.AUTH_PASSWORD_HASH;
+  }
+
+  private async verifyPasswordHash(
+    password: string,
+    encoded: string,
+  ): Promise<boolean> {
     const [algorithm, iterationsText, saltText, expectedText, ...rest] =
       encoded.split("$");
     if (
@@ -148,14 +173,26 @@ export class AuthService {
     return constantTimeEqual(derived, expected);
   }
 
-  async login(
-    request: Request,
-    password: string,
-  ): Promise<{ headers: Headers; csrfToken: string }> {
-    verifyOrigin(request);
-    await this.checkRateLimit("login", 10, 60);
-    if (!(await this.verifyPassword(password)))
-      throw new UnauthorizedError("Mot de passe incorrect");
+  async verifyPassword(password: string): Promise<boolean> {
+    const user = await this.db
+      .prepare("SELECT password_hash FROM user_credentials WHERE id = 1")
+      .first<Row>();
+    const encoded = user
+      ? asString(user.password_hash)
+      : this.env.AUTH_PASSWORD_HASH;
+    if (!encoded)
+      throw new DomainError(
+        503,
+        "auth_not_configured",
+        "Authentification non configurée",
+      );
+    return this.verifyPasswordHash(password, encoded);
+  }
+
+  private async createSession(): Promise<{
+    headers: Headers;
+    csrfToken: string;
+  }> {
     const token = randomToken();
     const csrfToken = randomToken();
     const tokenHash = await hashText(token);
@@ -178,6 +215,57 @@ export class AuthService {
       cookie("immo_csrf", csrfToken, 12 * 60 * 60, false),
     );
     return { headers, csrfToken };
+  }
+
+  async login(
+    request: Request,
+    password: string,
+  ): Promise<{ headers: Headers; csrfToken: string }> {
+    verifyOrigin(request);
+    await this.checkRateLimit("login", 10, 60);
+    if (await this.isSetupRequired()) {
+      throw new DomainError(
+        403,
+        "setup_required",
+        "Créez le mot de passe utilisateur avant de vous connecter",
+      );
+    }
+    if (!(await this.verifyPassword(password)))
+      throw new UnauthorizedError("Mot de passe incorrect");
+    return this.createSession();
+  }
+
+  async setup(
+    request: Request,
+    password: string,
+    confirmPassword: string,
+  ): Promise<{ headers: Headers; csrfToken: string }> {
+    verifyOrigin(request);
+    await this.checkRateLimit("setup", 5, 60);
+    if (password !== confirmPassword)
+      throw new ValidationError("Les deux mots de passe ne correspondent pas");
+    if (password.length < 12 || password.length > 200)
+      throw new ValidationError(
+        "Le mot de passe doit contenir entre 12 et 200 caractères",
+      );
+    if (!(await this.isSetupRequired()))
+      throw new ConflictError(
+        "L’initialisation utilisateur a déjà été effectuée",
+      );
+    const passwordHash = await hashPassword(password);
+    const timestamp = now();
+    const result = await this.db
+      .prepare(
+        `INSERT INTO user_credentials (id, password_hash, created_at, updated_at)
+      SELECT 1, ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM user_credentials WHERE id = 1)`,
+      )
+      .bind(passwordHash, timestamp, timestamp)
+      .run();
+    if (result.meta.changes !== 1)
+      throw new ConflictError(
+        "L’initialisation utilisateur a déjà été effectuée",
+      );
+    return this.createSession();
   }
 
   async session(request: Request): Promise<SessionContext> {

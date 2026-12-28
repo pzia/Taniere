@@ -2,7 +2,7 @@
 
 Application web mono-utilisateur, adaptive et installable pour rechercher des biens immobiliers à Paris, les comparer et suivre leurs temps de trajet. React/TypeScript/Vite/Leaflet côté client ; Worker Cloudflare, D1, Queues et Durable Object côté serveur ; serveur MCP Streamable HTTP pour Vibe.
 
-La spécification initiale est dans [`docs/specifications/recherche-immobiliere-paris.md`](docs/specifications/recherche-immobiliere-paris.md). L’[addendum du 28 décembre 2026](docs/specifications/addendum-2026-12-28.md) consolide les chambres incertaines, les valeurs sourcées, le salon, les doublons et le suivi des liens ; il prévaut en cas de contradiction.
+La spécification initiale est dans [`docs/specifications/recherche-immobiliere-paris.md`](docs/specifications/recherche-immobiliere-paris.md). L’[addendum du 28 décembre 2026](docs/specifications/addendum-2026-12-28.md) consolide les chambres incertaines, les valeurs sourcées, le salon, les doublons, le compte initial, le coffre PRIM et le déploiement local ; il prévaut en cas de contradiction.
 
 ## Fonctionnalités
 
@@ -16,37 +16,35 @@ La spécification initiale est dans [`docs/specifications/recherche-immobiliere-
 - Propositions de fusion de doublons non destructives avec revue utilisateur et contrôle atomique des versions.
 - Localisation historique, rayon d’incertitude, scores déclaré/validé et propositions agent.
 - Notes utilisateur et agent séparées, métadonnées typées, statuts et filtres sauvegardés dans D1.
-- Session PBKDF2/CSRF, secrets MCP hashés avec rotation, guide agent versionné et outils MCP statiques.
+- Création atomique du compte à la première connexion, sessions PBKDF2/CSRF et secrets MCP hashés avec rotation.
+- Clé PRIM saisie dans l’UI, chiffrée AES-GCM dans D1 avec une clé extérieure, jamais affichée ni journalisée.
 - PWA avec service worker limité au socle statique ; `/api/*` et `/mcp` restent réseau uniquement.
 
 ## Démarrage local
 
-Prérequis : Node.js 22.12+, npm et un compte Cloudflare pour les ressources distantes. PRIM est nécessaire uniquement pour le géocodage et les trajets réels.
+Prérequis : Node.js 22.12+, npm et Git. PRIM est nécessaire uniquement pour le géocodage et les trajets réels.
 
 ```bash
 npm ci
 cp .dev.vars.example .dev.vars
-npm run secret:password-hash   # saisie TTY masquée, écrit .dev.vars en permissions 600
+npm run secret:credentials-kek
 npm run db:migrate:local
-npm run dev                    # Worker/API sur http://127.0.0.1:8787
+npm run build
+npm run dev
 ```
 
-Dans un second terminal :
+Ouvrir `http://127.0.0.1:8787`, créer le mot de passe unique à la première connexion, puis saisir la clé PRIM dans `Configuration > Clé PRIM`. Aucun mot de passe ou secret PRIM n’est prédéfini. Les anciennes variables `AUTH_PASSWORD_HASH` et `PRIM_API_KEY` restent acceptées pour compatibilité, mais ne sont plus nécessaires.
 
-```bash
-npm run dev:spa                # SPA sur http://127.0.0.1:5173, proxy /api et /mcp
-```
-
-Le mot de passe initial n’existe pas par défaut. `PRIM_API_KEY` reste vide tant que le géocodage n’est pas utilisé. `PRIM_WALK_VERIFIED=false` empêche de présenter un trajet multimodal comme un trajet piéton ; ne le passer à `true` qu’après validation des paramètres PRIM réels.
+`PRIM_WALK_VERIFIED=false` empêche de présenter un trajet multimodal comme un trajet piéton ; ne le passer à `true` qu’après validation des paramètres PRIM réels. Pour le développement SPA à chaud, `npm run dev:spa` sert aussi `http://127.0.0.1:5173` avec proxy `/api` et `/mcp`.
 
 ### Connecteur MCP local
 
 ```bash
-npm run secret:mcp             # crée .mcp-secret.json en permissions 600
-npm run secret:mcp:store       # stocke uniquement le hash dans la D1 locale
+npm run secret:mcp
+npm run secret:mcp:store
 ```
 
-Ouvrez vous-même `.mcp-secret.json` pour copier le secret dans le connecteur Vibe ; ne le collez pas dans une conversation. L’URL locale est `http://127.0.0.1:8787/mcp`, avec `Authorization: Bearer <secret>`. L’outil `get_agent_documentation` documente les 17 outils et les sept chapitres du guide.
+Ouvrir vous-même `.mcp-secret.json` pour copier le secret dans le connecteur Vibe ; ne le collez pas dans une conversation. L’URL locale est `http://127.0.0.1:8787/mcp`, avec `Authorization: Bearer <secret>`. L’outil `get_agent_documentation` documente les 17 outils et les sept chapitres du guide.
 
 ## Vérifications
 
@@ -56,29 +54,52 @@ npm run lint
 npm run typecheck
 npm run docs:check
 npm run db:check-migrations
-npm test                       # validation, D1, MCP, auth, trajets, locations, fusions
+npm test
 npm audit --audit-level=high
 npm run db:migrate:local
-npm run build                  # SPA + typecheck + wrangler deploy --dry-run
+npm run build
 ```
 
-Les tests d’intégration utilisent un vrai D1 Miniflare jetable. Les appels PRIM sont simulés ou laissés explicitement indisponibles ; ils ne remplacent pas la recette PRIM/Vibe/Android sur un environnement HTTPS.
+Les tests utilisent un vrai D1 Miniflare jetable. Ils couvrent aussi la syntaxe et l’aide des scripts de déploiement sans appel Cloudflare. Les appels PRIM sont simulés ou laissés explicitement indisponibles ; ils ne remplacent pas la recette PRIM/Vibe/Android sur un environnement HTTPS.
 
-## Déploiement
+## Bootstrap Cloudflare depuis votre poste
 
-La procédure administrative et les secrets/variables GitHub requis sont détaillés dans [`docs/deployment.md`](docs/deployment.md). La sandbox ne reçoit aucun secret de production.
+Prérequis : Node.js 22.12+, Git, GitHub CLI authentifié sur `pzia/Taniere`, un compte Cloudflare et un navigateur pour le SSO Wrangler. Depuis le dossier parent dans lequel créer `./Taniere` :
 
-- `ci.yml` vérifie chaque PR sans secrets Cloudflare.
-- `merge.yml` fusionne seulement une PR non draft, au SHA exact testé, à l’état GitHub `clean`, sans chemin privilégié, migration destructive ou secret détecté.
-- `deploy.yml` sauvegarde D1 vers R2 privé, migre et déploie la préproduction, exécute les smoke tests, puis recommence en production. Seul un échec du smoke test déclenche le rollback Worker ; une migration n’est jamais annulée automatiquement.
-- `backup.yml` exporte quotidiennement la production vers le bucket privé. La rétention de 30 jours et les tests de restauration sont administrés dans Cloudflare.
-- `admin-secret.yml` injecte manuellement `AUTH_PASSWORD_HASH` ou `PRIM_API_KEY`.
+```bash
+gh api repos/pzia/Taniere/contents/bootstrap.mjs \
+  -H "Accept: application/vnd.github.raw+json" > bootstrap.mjs
+node bootstrap.mjs
+```
 
-Cette implémentation initiale modifie l’authentification, l’infrastructure et les workflows : elle porte donc `manual-required` et ne doit pas être fusionnée automatiquement.
+Le script clone le dépôt, exécute `npm ci` et tous les contrôles, ouvre le SSO si nécessaire, puis demande confirmation avant les ressources potentiellement payantes et avant la production. Il crée ou réutilise les D1, files, DLQ, Workers et buckets R2 privés de préproduction et production. Aucun token Cloudflare n’est à copier dans une conversation ou dans le dépôt.
+
+Alternative après clonage manuel :
+
+```bash
+gh repo clone pzia/Taniere ./Taniere -- --depth 1
+cd Taniere
+npm run bootstrap
+```
+
+À la fin, ouvrir l’URL de production affichée, créer le compte unique et ajouter la clé PRIM dans l’UI. Le bootstrap ne crée aucun compte et aucun secret MCP automatique. Les identifiants non secrets sont dans `.cloudflare/state.json` ; les clés locales du coffre dans `.cloudflare/` doivent être conservées dans une sauvegarde privée.
+
+## Mise à jour et déploiement
+
+Depuis la copie locale, sur `main` et avec un arbre Git propre :
+
+```bash
+cd Taniere
+npm run update:deploy
+```
+
+La commande effectue `git pull --ff-only`, relais vers les nouveaux scripts si nécessaire, `npm ci`, tous les contrôles, une sauvegarde D1 vers R2 privé, les migrations non destructives, le déploiement et le smoke test de préproduction, puis demande confirmation pour recommencer en production. Seul un échec du smoke déclenche un rollback Worker ; une migration D1 n’est jamais annulée automatiquement.
+
+La procédure complète, les fichiers locaux et le smoke authentifié optionnel sont dans [`docs/deployment.md`](docs/deployment.md). GitHub Actions exécute uniquement la CI ; aucun workflow de fusion ou de déploiement Cloudflare n’est conservé.
 
 ## Limites à recetter avant production
 
 - Paramètres PRIM de marche exclusive et quotas du compte réel.
 - Connecteur MCP personnalisé dans Vibe Work web et application Android cible, avec MCP Inspector.
 - Installation PWA Chrome Android, raccourci Firefox Android et Web Share API/replis sur appareils réels.
-- Ressources Cloudflare, protections GitHub, app de fusion, alertes, rétention R2 et restauration trimestrielle.
+- Alertes Cloudflare, rétention R2, restauration d’essai et protections de la branche `main`.

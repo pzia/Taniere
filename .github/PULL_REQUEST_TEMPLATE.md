@@ -4,7 +4,7 @@
 
 ## Verification
 
-- Commandes exécutées et résultats (format, lint, typage, tests D1, audit, build Wrangler).
+- Commandes exécutées et résultats (format, lint, typage, tests D1 et scripts, audit, build Wrangler).
 
 ## Risk
 
@@ -13,4 +13,5 @@
 
 ## Deployment
 
-- Prérequis d’administration Cloudflare/GitHub et recette nécessaire avant production.
+- Déploiement local uniquement : précisez l’impact sur `bootstrap.mjs`, `npm run bootstrap`, `npm run update:deploy`, les ressources Cloudflare et la recette nécessaire.
+- Ne demandez aucun token, mot de passe ou secret PRIM dans la PR.

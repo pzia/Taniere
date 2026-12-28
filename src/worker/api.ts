@@ -19,6 +19,7 @@ import {
   userLocationSchema,
 } from "../shared/validation";
 import { AuthService } from "./auth";
+import { CredentialService } from "./credentials";
 import { DomainError, NotFoundError, ValidationError } from "./errors";
 import type { Env } from "./env";
 import { json, parseWithSchema, readValidated } from "./http";
@@ -124,6 +125,32 @@ export async function handleApi(
   const parts = segments(request);
   const path = `/${parts.join("/")}`;
 
+  if (path === "/api/auth/status") {
+    method(request, "GET");
+    return json({ setupRequired: await auth.isSetupRequired() });
+  }
+  if (path === "/api/auth/setup") {
+    method(request, "POST");
+    const input = await readValidated(
+      request,
+      z
+        .object({
+          password: z.string().min(12).max(200),
+          confirmPassword: z.string().min(12).max(200),
+        })
+        .strict(),
+    );
+    const session = await auth.setup(
+      request,
+      input.password,
+      input.confirmPassword,
+    );
+    return json(
+      { authenticated: true, csrfToken: session.csrfToken },
+      201,
+      session.headers,
+    );
+  }
   if (path === "/api/auth/login") {
     method(request, "POST");
     const { password } = await readValidated(
@@ -153,6 +180,22 @@ export async function handleApi(
   if (path === "/api/auth/logout") {
     method(request, "POST");
     return json({ authenticated: false }, 200, await auth.logout(request));
+  }
+  if (path === "/api/integrations/prim") {
+    const credentials = new CredentialService(env.DB, env);
+    if (request.method === "GET") {
+      return json({
+        configured: await credentials.hasPrimApiKey(),
+        walkVerified: env.PRIM_WALK_VERIFIED === "true",
+      });
+    }
+    method(request, "POST");
+    const { apiKey } = await readValidated(
+      request,
+      z.object({ apiKey: z.string().trim().min(1).max(500) }).strict(),
+    );
+    await credentials.setPrimApiKey(apiKey);
+    return json({ configured: true });
   }
   if (path === "/api/properties") {
     if (request.method === "GET")
