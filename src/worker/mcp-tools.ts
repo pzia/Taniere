@@ -411,4 +411,93 @@ export const MCP_TOOL_DEFINITIONS: McpToolDefinition[] = [
       additionalProperties: false,
     },
   },
+  {
+    name: "list_business_actions",
+    description: `${read("properties")} Liste le catalogue déclaratif lu dans D1, avec schéma de paramètres, version, état et disponibilité de l’exécuteur. Aucun outil dynamique n’est créé.`,
+    inputSchema: {
+      type: "object",
+      properties: { include_inactive: { type: "boolean", default: false } },
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "propose_business_action",
+    description: `${write("properties")} Propose une action existante avec paramètres validés, justification, preuves, versions de cibles et idempotence. N’approuve jamais et n’exécute jamais ; une action sans exécuteur reste integration_required.`,
+    inputSchema: {
+      type: "object",
+      properties: {
+        action_key: { type: "string", minLength: 1, maxLength: 120 },
+        action_version: version,
+        parameters: {
+          type: "object",
+          description:
+            "Valeurs validées par le schéma de la version de l’action",
+          additionalProperties: true,
+        },
+        justification: { type: "string", minLength: 1, maxLength: 2000 },
+        evidence: {
+          type: "array",
+          maxItems: 20,
+          items: {
+            type: "object",
+            properties: {
+              type: {
+                type: "string",
+                enum: ["listing", "photo", "note", "observation", "other"],
+              },
+              reference: { type: "string", minLength: 1, maxLength: 500 },
+              detail: { type: ["string", "null"], maxLength: 2000 },
+            },
+            required: ["type", "reference"],
+            additionalProperties: false,
+          },
+        },
+        target_versions: {
+          type: "array",
+          maxItems: 20,
+          items: {
+            type: "object",
+            properties: {
+              target_type: { type: "string", const: "property" },
+              target_id: { type: "string", format: "uuid" },
+              version,
+            },
+            required: ["target_type", "target_id", "version"],
+            additionalProperties: false,
+          },
+        },
+        idempotency_key: { type: "string", minLength: 8, maxLength: 200 },
+      },
+      required: [
+        "action_key",
+        "action_version",
+        "parameters",
+        "justification",
+        "idempotency_key",
+      ],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "list_business_action_proposals",
+    description: `${read("properties")} Liste les intentions et leurs statuts proposed, accepted, rejected, integration_required, executed ou failed. Lecture seule : ne permet ni revue ni exécution.`,
+    inputSchema: {
+      type: "object",
+      properties: {
+        status: {
+          type: "string",
+          enum: [
+            "proposed",
+            "accepted",
+            "rejected",
+            "integration_required",
+            "executed",
+            "failed",
+          ],
+        },
+        action_key: { type: "string", minLength: 1, maxLength: 120 },
+      },
+      additionalProperties: false,
+    },
+  },
 ];

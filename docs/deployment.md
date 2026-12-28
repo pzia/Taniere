@@ -105,6 +105,10 @@ La commande refuse toute autre branche, toute origine différente et tout arbre 
 
 En cas d’échec du smoke seulement, le Worker revient à la version précédente lorsqu’elle est connue. Un échec avant le smoke ne provoque aucun rollback. Aucune migration D1 n’est annulée automatiquement ; une restauration D1 reste une opération manuelle à partir de l’export SQL local. Suivre [la procédure de restauration jetable et de rétention](./restore-d1.md) et consulter [la preuve datée](./restore-evidence.md) avant toute opération réelle.
 
+### Retour arrière du catalogue d’actions
+
+Pour revenir à un Worker sans catalogue, désactiver les actions dans `Configuration > Actions métiers`, conserver les propositions et l’audit, puis déployer la version précédente après un nouvel export D1. Les tables additives ne sont pas supprimées et l’historique reste consultable dans D1. Toute suppression physique exceptionnelle exige une procédure manuelle séparée, une sauvegarde préalable et une approbation humaine ; elle ne fait jamais partie du déploiement ou du rollback automatique.
+
 ### Smoke authentifié optionnel
 
 Sans identifiants, la mise à jour exécute le smoke public SPA/auth. Pour ajouter session, CSRF, API, filtres et MCP, créer localement `.env.deploy` en mode 600 :
