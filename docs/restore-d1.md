@@ -7,7 +7,7 @@ La restauration d’essai se fait exclusivement dans une persistance D1 locale j
 - Disposer de Node.js 22.12+, des dépendances installées avec `npm ci` et de l’export SQL à tester.
 - Identifier la version du schéma de l’export et la comparer aux migrations du commit à tester. Un export d’une version différente ne doit pas être déclaré compatible sans contrôle.
 - Utiliser un répertoire temporaire privé, sur un disque chiffré si possible. Ne jamais utiliser le dossier de persistance d’une installation existante.
-- Conserver séparément les clés locales du coffre. Un export D1 ne contient pas la clé AES extérieure nécessaire pour déchiffrer les secrets PRIM.
+- Conserver séparément les éventuelles clés locales du coffre historique. Un export D1 ne contient pas la clé AES extérieure nécessaire pour déchiffrer d’anciennes données PRIM ; PRIM est désactivé et ces fichiers ne sont pas requis pour une nouvelle installation.
 - Pour toute restauration réelle ultérieure, faire d’abord un nouvel export de la cible, prévoir une fenêtre de maintenance et obtenir une validation humaine. Ce document n’automatise aucune restauration distante.
 
 ## 2. Restaurer dans une base jetable
@@ -60,7 +60,7 @@ SMOKE_BASE_URL=http://127.0.0.1:8795 SMOKE_PUBLIC=1 npm run smoke
 
 Le smoke public vérifie la SPA et `/api/auth/status`. Arrêter ensuite le Worker avec Ctrl+C et vérifier que le port ne répond plus. Ne pas utiliser `--tunnel`, une adresse `0.0.0.0` ou une URL publique pour ce contrôle.
 
-Le smoke public ne valide ni le déchiffrement du coffre, ni PRIM, ni MCP authentifié. Pour ces contrôles, créer des identifiants fictifs dans la base jetable et fournir les clés de test localement ; ne jamais réutiliser les secrets de production. Une restauration avec des données chiffrées sans la clé AES correspondante doit être considérée comme partiellement inutilisable jusqu’à rotation ou restauration privée de cette clé.
+Le smoke public ne valide ni le déchiffrement de l’ancien coffre, ni MCP authentifié, ni les services BAN/MOTIS. Pour ces contrôles, créer des identifiants fictifs dans la base jetable et fournir les clés de test localement ; ne jamais réutiliser les secrets de production. Une restauration avec des données chiffrées sans la clé AES correspondante doit être considérée comme partiellement inutilisable jusqu’à rotation ou restauration privée de cette clé.
 
 ## 5. Retour arrière et limites
 

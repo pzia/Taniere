@@ -420,6 +420,7 @@ export const addressEnrichmentSchema = z
     latitude: z.number().min(-90).max(90).finite().optional(),
     longitude: z.number().min(-180).max(180).finite().optional(),
     precision: z.enum(["approximate", "interpolated", "rooftop"]).optional(),
+    geocode_result_id: z.string().trim().min(1).max(500).optional(),
   })
   .strict()
   .superRefine((value, context) => {

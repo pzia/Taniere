@@ -3,6 +3,19 @@ export type LocationStatus = "proposed" | "current" | "historical" | "rejected";
 export type LocationPrecision =
   "approximate" | "interpolated" | "rooftop" | "manual";
 export type TravelMode = "walk" | "transit";
+export type TravelScheduleType = "base_schedule" | "theoretical";
+
+export interface TravelEstimation {
+  provider: "prim" | "ban" | "geoplateforme" | "motis";
+  schedule_type: TravelScheduleType;
+  requested_at: string;
+  engine_version: string | null;
+  gtfs_version: string | null;
+  osm_version: string | null;
+  data_valid_from: string | null;
+  data_valid_until: string | null;
+}
+
 export type MetadataType = "text" | "number" | "boolean" | "date" | "enum";
 export type MetadataValue = string | number | boolean;
 export type BedroomStatus =
@@ -159,6 +172,8 @@ export interface TravelDestination {
   uncertainty_radius_m: number | null;
   threshold_passed: boolean | null;
   error: string | null;
+  error_code?: string;
+  estimation?: TravelEstimation;
 }
 
 export interface Property {
@@ -274,6 +289,7 @@ export interface TravelJob {
   destination_id: string;
   destination_version: number;
   context_key: string;
+  provider_key: string;
   status: "pending" | "sent" | "running" | "done" | "failed";
   attempts: number;
   last_error: string | null;
@@ -290,6 +306,7 @@ export interface GeocodeResult {
   precision: LocationPrecision;
   confidence: number | null;
   source_reference: string | null;
+  result_type?: string | null;
 }
 
 export type BusinessActionTarget = "property" | "global";

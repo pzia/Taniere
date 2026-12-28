@@ -51,7 +51,12 @@ export function evaluateTravel(
       approximate: (property.location?.uncertainty_radius_m ?? 0) > 0,
       uncertainty_radius_m: property.location?.uncertainty_radius_m ?? null,
       threshold_passed: thresholdPassed,
-      error: included && duration === null ? "Temps indisponible" : null,
+      error:
+        included && duration === null
+          ? (existing?.error ?? "Temps indisponible")
+          : null,
+      error_code: existing?.error_code,
+      estimation: existing?.estimation,
     };
   });
   return { ...property, travel };

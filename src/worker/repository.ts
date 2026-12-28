@@ -27,6 +27,7 @@ import type {
   SavedFilter,
   Status,
   TravelDestination,
+  TravelEstimation,
   TravelJob,
   TravelMode,
 } from "../shared/types";
@@ -124,6 +125,7 @@ export class Repository {
   constructor(
     private readonly db: D1Database,
     private readonly queue?: Queue<TravelQueueMessage>,
+    private readonly providerKey = "prim:base_schedule",
   ) {}
 
   private mapLocation(row: Row, prefix = ""): PropertyLocation {
@@ -321,12 +323,12 @@ export class Repository {
       property.location
         ? this.db
             .prepare(
-              `SELECT travel_times.*, destinations.name AS destination_name FROM travel_times
-            JOIN destinations ON destinations.id = travel_times.destination_id
-            WHERE location_id = ? AND status = 'ok' AND expires_at > ?
+              `SELECT travel_estimations.*, destinations.name AS destination_name FROM travel_estimations
+            JOIN destinations ON destinations.id = travel_estimations.destination_id
+            WHERE location_id = ? AND provider_key = ? AND expires_at > ?
             ORDER BY fetched_at DESC`,
             )
-            .bind(property.location.id, now())
+            .bind(property.location.id, this.providerKey, now())
             .all<Row>()
         : Promise.resolve({ results: [] }),
       details
@@ -425,6 +427,7 @@ export class Repository {
         row.destination_id,
         row.destination_version,
         row.context_key,
+        row.provider_key,
       ]);
       const group = travelGroups.get(key) ?? [];
       group.push(row);
@@ -432,7 +435,11 @@ export class Repository {
     }
     property.travel = [...travelGroups.values()].map((rows) => {
       const valid = rows
-        .filter((row) => asNullableNumber(row.duration_seconds) !== null)
+        .filter(
+          (row) =>
+            row.status === "ok" &&
+            asNullableNumber(row.duration_seconds) !== null,
+        )
         .sort(
           (left, right) =>
             asNumber(left.duration_seconds) - asNumber(right.duration_seconds),
@@ -456,7 +463,14 @@ export class Repository {
         approximate: radius !== null && radius > 0,
         uncertainty_radius_m: radius,
         threshold_passed: null,
-        error: null,
+        error: best ? null : asNullableString(first.error_message),
+        error_code: best
+          ? undefined
+          : (asNullableString(first.error_code) ?? undefined),
+        estimation: parseJson<TravelEstimation | undefined>(
+          (best ?? first).estimation_json,
+          undefined,
+        ),
       } satisfies TravelDestination;
     });
     if (!details) return property;
@@ -2206,10 +2220,17 @@ export class Repository {
     const existing = await this.db
       .prepare(
         `SELECT * FROM travel_jobs WHERE location_id = ? AND destination_id = ?
-      AND destination_version = ? AND context_key = ? AND status IN ('pending', 'sent', 'running')
+      AND destination_version = ? AND context_key = ? AND provider_key = ?
+      AND status IN ('pending', 'sent', 'running')
       ORDER BY created_at DESC LIMIT 1`,
       )
-      .bind(locationId, destination.id, destination.version, contextKey)
+      .bind(
+        locationId,
+        destination.id,
+        destination.version,
+        contextKey,
+        this.providerKey,
+      )
       .first<Row>();
     if (existing) return this.mapTravelJob(existing);
     const validModes = await this.getValidTravelModes(
@@ -2225,6 +2246,7 @@ export class Repository {
       destination_id: destination.id,
       destination_version: destination.version,
       context_key: contextKey,
+      provider_key: this.providerKey,
       status: "pending",
       attempts: 0,
       last_error: null,
@@ -2235,8 +2257,8 @@ export class Repository {
     await this.db
       .prepare(
         `INSERT INTO travel_jobs
-      (id, location_id, destination_id, destination_version, context_key, status, attempts, created_at, updated_at)
-      VALUES (?, ?, ?, ?, ?, 'pending', 0, ?, ?)`,
+      (id, location_id, destination_id, destination_version, context_key, provider_key, status, attempts, created_at, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?, 'pending', 0, ?, ?)`,
       )
       .bind(
         job.id,
@@ -2244,6 +2266,7 @@ export class Repository {
         destination.id,
         destination.version,
         contextKey,
+        this.providerKey,
         job.created_at,
         job.updated_at,
       )
@@ -2264,12 +2287,19 @@ export class Repository {
   ): Promise<Set<TravelMode>> {
     const rows = await this.db
       .prepare(
-        `SELECT mode FROM travel_times
+        `SELECT mode FROM travel_estimations
       WHERE location_id = ? AND destination_id = ? AND destination_version = ?
-        AND context_key = ? AND status = 'ok' AND duration_seconds IS NOT NULL
-        AND expires_at > ?`,
+        AND context_key = ? AND provider_key = ? AND status = 'ok'
+        AND duration_seconds IS NOT NULL AND expires_at > ?`,
       )
-      .bind(locationId, destinationId, destinationVersion, contextKey, now())
+      .bind(
+        locationId,
+        destinationId,
+        destinationVersion,
+        contextKey,
+        this.providerKey,
+        now(),
+      )
       .all<Row>();
     return new Set(
       (rows.results ?? []).map((row) => asString(row.mode) as TravelMode),
@@ -2282,9 +2312,9 @@ export class Repository {
   ): Promise<TravelResult | null> {
     const row = await this.db
       .prepare(
-        `SELECT * FROM travel_times
+        `SELECT * FROM travel_estimations
       WHERE location_id = ? AND destination_id = ? AND destination_version = ?
-        AND context_key = ? AND mode = ? AND status = 'ok'
+        AND context_key = ? AND provider_key = ? AND mode = ? AND status = 'ok'
         AND duration_seconds IS NOT NULL AND expires_at > ?`,
       )
       .bind(
@@ -2292,6 +2322,7 @@ export class Repository {
         message.destination_id,
         message.destination_version,
         message.context_key,
+        message.provider_key ?? this.providerKey,
         mode,
         now(),
       )
@@ -2305,6 +2336,10 @@ export class Repository {
       departure_at: asNullableString(row.departure_at),
       arrival_at: asNullableString(row.arrival_at),
       error_message: null,
+      estimation: parseJson<TravelEstimation | undefined>(
+        row.estimation_json,
+        undefined,
+      ),
     };
   }
 
@@ -2360,14 +2395,20 @@ export class Repository {
     const rows = await this.db
       .prepare(
         `SELECT DISTINCT tt.location_id, tt.destination_id, tt.destination_version, tt.context_key
-      FROM travel_times tt
+      FROM travel_estimations tt
       JOIN property_locations l ON l.id = tt.location_id AND l.status = 'current'
       JOIN destinations d ON d.id = tt.destination_id
         AND d.version = tt.destination_version AND d.active = 1
-      WHERE tt.context_key = ? AND tt.expires_at <= ?
+      WHERE tt.context_key = ? AND (tt.expires_at <= ? OR tt.provider_key <> ?)
         AND (? IS NULL OR tt.location_id = ?)`,
       )
-      .bind(contextKey, now(), locationId ?? null, locationId ?? null)
+      .bind(
+        contextKey,
+        now(),
+        this.providerKey,
+        locationId ?? null,
+        locationId ?? null,
+      )
       .all<Row>();
     for (const row of rows.results ?? []) {
       const destination = destinations.find(
@@ -2432,6 +2473,7 @@ export class Repository {
       destination_id: asString(row.destination_id),
       destination_version: asNumber(row.destination_version),
       context_key: asString(row.context_key),
+      provider_key: asString(row.provider_key ?? this.providerKey),
       status: asString(row.status) as TravelJob["status"],
       attempts: asNumber(row.attempts),
       last_error: asNullableString(row.last_error),
@@ -2494,14 +2536,17 @@ export class Repository {
     }
     await this.db
       .prepare(
-        `INSERT INTO travel_times (
-      id, location_id, destination_id, destination_version, mode, context_key, duration_seconds,
-      distance_m, departure_at, arrival_at, status, error_message, fetched_at, expires_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    ON CONFLICT(location_id, destination_id, destination_version, mode, context_key) DO UPDATE SET
-      duration_seconds = excluded.duration_seconds, distance_m = excluded.distance_m,
-      departure_at = excluded.departure_at, arrival_at = excluded.arrival_at, status = excluded.status,
-      error_message = excluded.error_message, fetched_at = excluded.fetched_at, expires_at = excluded.expires_at`,
+        `INSERT INTO travel_estimations (
+      id, location_id, destination_id, destination_version, mode, context_key, provider_key, duration_seconds,
+      distance_m, departure_at, arrival_at, status, error_message, error_code, estimation_json, fetched_at, expires_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    ON CONFLICT(location_id, destination_id, destination_version, mode, context_key, provider_key) DO UPDATE SET
+      provider_key = excluded.provider_key, duration_seconds = excluded.duration_seconds,
+      distance_m = excluded.distance_m, departure_at = excluded.departure_at,
+      arrival_at = excluded.arrival_at, status = excluded.status,
+      error_message = excluded.error_message, error_code = excluded.error_code,
+      estimation_json = excluded.estimation_json, fetched_at = excluded.fetched_at,
+      expires_at = excluded.expires_at`,
       )
       .bind(
         crypto.randomUUID(),
@@ -2510,12 +2555,15 @@ export class Repository {
         message.destination_version,
         result.mode,
         message.context_key,
+        message.provider_key ?? this.providerKey,
         result.duration_seconds,
         result.distance_m,
         result.departure_at,
         result.arrival_at,
         result.status,
         result.error_message,
+        result.error_code ?? null,
+        result.estimation ? JSON.stringify(result.estimation) : null,
         timestamp,
         isoFromNow(cacheTtlSeconds(ttlSeconds)),
       )
@@ -2526,7 +2574,9 @@ export class Repository {
       )
       .bind(
         result.status === "error" ? "failed" : "done",
-        result.error_message,
+        result.error_message
+          ? `${result.error_code ? `${result.error_code} : ` : ""}${result.error_message}`
+          : null,
         timestamp,
         message.id,
       )
@@ -2537,14 +2587,16 @@ export class Repository {
   private async rebuildAggregate(message: TravelQueueMessage): Promise<void> {
     const rows = await this.db
       .prepare(
-        `SELECT * FROM travel_times WHERE location_id = ? AND destination_id = ?
-      AND destination_version = ? AND context_key = ? ORDER BY fetched_at DESC`,
+        `SELECT * FROM travel_estimations WHERE location_id = ? AND destination_id = ?
+      AND destination_version = ? AND context_key = ? AND provider_key = ?
+      ORDER BY fetched_at DESC`,
       )
       .bind(
         message.location_id,
         message.destination_id,
         message.destination_version,
         message.context_key,
+        message.provider_key ?? this.providerKey,
       )
       .all<Row>();
     const latest = new Map<TravelMode, Row>();
@@ -2571,26 +2623,30 @@ export class Repository {
     const radius = asNullableNumber(location.uncertainty_radius_m);
     await this.db
       .prepare(
-        `INSERT INTO travel_aggregates (
-      location_id, destination_id, destination_version, context_key, best_mode, duration_seconds,
-      distance_m, partial, uncertainty_radius_m, approximate, threshold_seconds, threshold_passed, calculated_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL, ?)
-    ON CONFLICT(location_id, destination_id, destination_version, context_key) DO UPDATE SET
-      best_mode = excluded.best_mode, duration_seconds = excluded.duration_seconds, distance_m = excluded.distance_m,
+        `INSERT INTO travel_estimation_aggregates (
+      location_id, destination_id, destination_version, context_key, provider_key, best_mode, duration_seconds,
+      distance_m, partial, uncertainty_radius_m, approximate, threshold_seconds, threshold_passed, estimation_json, calculated_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL, ?, ?)
+    ON CONFLICT(location_id, destination_id, destination_version, context_key, provider_key) DO UPDATE SET
+      provider_key = excluded.provider_key, best_mode = excluded.best_mode,
+      duration_seconds = excluded.duration_seconds, distance_m = excluded.distance_m,
       partial = excluded.partial, uncertainty_radius_m = excluded.uncertainty_radius_m,
-      approximate = excluded.approximate, threshold_seconds = NULL, threshold_passed = NULL, calculated_at = excluded.calculated_at`,
+      approximate = excluded.approximate, threshold_seconds = NULL, threshold_passed = NULL,
+      estimation_json = excluded.estimation_json, calculated_at = excluded.calculated_at`,
       )
       .bind(
         message.location_id,
         message.destination_id,
         message.destination_version,
         message.context_key,
+        message.provider_key ?? this.providerKey,
         best ? asString(best.mode) : null,
         best ? asNumber(best.duration_seconds) : null,
         best ? asNullableNumber(best.distance_m) : null,
         valid.length === 1 ? 1 : 0,
         radius,
         radius !== null && radius > 0 ? 1 : 0,
+        best?.estimation_json ?? null,
         now(),
       )
       .run();

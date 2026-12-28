@@ -8,6 +8,7 @@ import {
 import {
   bedroomSummary,
   pricePerSquareMeter,
+  travelEstimationSummary,
   travelSummary,
 } from "../shared/property-summary";
 import type { Property } from "../shared/types";
@@ -87,6 +88,18 @@ export function PropertyCard({
             <li key={travel.destination_id}>
               <strong>{travel.name || "Destination"}</strong> :{" "}
               {travelSummary(travel)}
+              {travelEstimationSummary(travel) && (
+                <small className="muted">
+                  <br />
+                  {travelEstimationSummary(travel)}
+                </small>
+              )}
+              {travel.error_code && (
+                <small className="warning">
+                  <br />
+                  {travel.error_code} : {travel.error}
+                </small>
+              )}
             </li>
           ))}
         </ul>

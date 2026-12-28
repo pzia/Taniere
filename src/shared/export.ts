@@ -1,4 +1,5 @@
 import type { Property } from "./types";
+import { travelEstimationSummary, travelSummary } from "./property-summary";
 
 const numberFormat = new Intl.NumberFormat("fr-FR", {
   maximumFractionDigits: 2,
@@ -26,7 +27,18 @@ export function formatPropertyBullet(
 
 export function exportProperties(properties: Property[]): string {
   return (
-    properties.map(formatPropertyBullet).join("\n") +
-    (properties.length > 0 ? "\n" : "")
+    properties
+      .map((property) =>
+        [
+          formatPropertyBullet(property),
+          ...property.travel
+            .filter((travel) => travel.estimation)
+            .map(
+              (travel) =>
+                `  - ${travel.name || "Destination"} | ${travelSummary(travel)} | ${travelEstimationSummary(travel)}`,
+            ),
+        ].join("\n"),
+      )
+      .join("\n") + (properties.length > 0 ? "\n" : "")
   );
 }

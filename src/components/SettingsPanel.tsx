@@ -42,7 +42,7 @@ type SettingsTab =
   | "metadata"
   | "actions"
   | "travel"
-  | "prim"
+  | "mobility"
   | "access";
 
 export function SettingsPanel({
@@ -61,7 +61,7 @@ export function SettingsPanel({
     { id: "metadata", label: "Métadonnées" },
     { id: "actions", label: "Actions métiers" },
     { id: "travel", label: "Trajets" },
-    { id: "prim", label: "Clé PRIM" },
+    { id: "mobility", label: "Mobilité" },
     { id: "access", label: "Accès MCP" },
   ];
   return (
@@ -111,7 +111,7 @@ export function SettingsPanel({
         {tab === "travel" && (
           <TravelSection jobs={jobs} onChanged={onReferenceChanged} />
         )}
-        {tab === "prim" && <PrimSection />}
+        {tab === "mobility" && <MobilitySection />}
         {tab === "access" && <AccessSection />}
       </div>
     </section>
@@ -349,12 +349,19 @@ function DestinationForm({
           disabled={busy || form.address_label.trim().length < 3}
           onClick={geocode}
         >
-          Géocoder avec PRIM
+          Géocoder avec le fournisseur configuré
         </button>
         <button type="submit" className="primary" disabled={busy}>
           {destination ? "Enregistrer" : "Créer"}
         </button>
       </div>
+      {results.length > 1 && (
+        <p className="warning">
+          Plusieurs adresses sont possibles. Vérifiez le libellé, la commune, le
+          type et le score avant de choisir ; aucune sélection automatique n’est
+          faite.
+        </p>
+      )}
       {results.map((result) => (
         <button
           type="button"
@@ -369,7 +376,8 @@ function DestinationForm({
             }))
           }
         >
-          {result.label} · {result.latitude.toFixed(5)},{" "}
+          {result.label} · {result.result_type ?? "type inconnu"} · score{" "}
+          {result.confidence ?? "—"} · {result.latitude.toFixed(5)},{" "}
           {result.longitude.toFixed(5)}
         </button>
       ))}
@@ -912,9 +920,10 @@ function TravelSection({
         Recalculer les temps courants
       </button>
       <p className="muted">
-        Marche et transport sont tentés séparément. Tant que les paramètres
-        piétons PRIM ne sont pas validés, la marche reste explicitement
-        indisponible.
+        Marche Géoplateforme et transport MOTIS sont tentés séparément, sans
+        addition de durées. Tant que les versions ou le service ne sont pas
+        configurés, une indisponibilité explicite est affichée. Les résultats
+        sont des estimations théoriques, sans information temps réel.
       </p>
       <div className="card-list">
         {jobs.map((job) => (
@@ -930,7 +939,7 @@ function TravelSection({
               <p>
                 Localisation {job.location_id} · destination{" "}
                 {job.destination_id} · version {job.destination_version} ·
-                contexte {job.context_key}
+                contexte {job.context_key} · fournisseur {job.provider_key}
               </p>
             </details>
           </article>
@@ -945,21 +954,28 @@ function TravelSection({
   );
 }
 
-function PrimSection() {
-  const [configured, setConfigured] = useState(false);
-  const [walkVerified, setWalkVerified] = useState(false);
-  const [apiKey, setApiKey] = useState("");
-  const [busy, setBusy] = useState(false);
+interface MobilityConfig {
+  provider: "ban-motis";
+  providerKey: string;
+  scheduleType: "theoretical";
+  motisConfigured: boolean;
+  versions: {
+    engine: string | null;
+    gtfs: string | null;
+    osm: string | null;
+    geoplateforme: string | null;
+    validFrom: string | null;
+    validUntil: string | null;
+  };
+}
+
+function MobilitySection() {
+  const [config, setConfig] = useState<MobilityConfig | null>(null);
   const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
 
   const load = useCallback(async () => {
     try {
-      const result = await api<{ configured: boolean; walkVerified: boolean }>(
-        "/api/integrations/prim",
-      );
-      setConfigured(result.configured);
-      setWalkVerified(result.walkVerified);
+      setConfig(await api<MobilityConfig>("/api/integrations/mobility"));
     } catch (caught) {
       setError(errorMessage(caught));
     }
@@ -969,71 +985,40 @@ function PrimSection() {
     void load();
   }, [load]);
 
-  const submit = async (event: FormEvent) => {
-    event.preventDefault();
-    setBusy(true);
-    setError("");
-    setNotice("");
-    try {
-      await api("/api/integrations/prim", {
-        method: "POST",
-        body: { apiKey },
-      });
-      setApiKey("");
-      setConfigured(true);
-      setNotice(
-        "Clé PRIM chiffrée et enregistrée. Elle ne sera plus affichée.",
-      );
-    } catch (caught) {
-      setError(errorMessage(caught));
-    } finally {
-      setBusy(false);
-    }
-  };
-
+  if (error) {
+    return (
+      <p className="error" role="alert">
+        {error}
+      </p>
+    );
+  }
+  if (!config) return <p role="status">Chargement de la mobilité…</p>;
   return (
     <div className="stack-form">
-      <p className="muted">
-        État : {configured ? "clé configurée" : "aucune clé configurée"}. La clé
-        est chiffrée dans le coffre de l’application et jamais renvoyée par
-        l’API. La saisir à nouveau permet de la remplacer.
+      <h3>BAN + Géoplateforme + MOTIS</h3>
+      <p>
+        Estimation théorique basée sur les horaires planifiés. Les retards,
+        suppressions et perturbations temps réel ne sont pas pris en compte.
       </p>
-      {!walkVerified && (
-        <p className="warning">
-          Les temps de marche PRIM restent désactivés tant que leurs paramètres
-          n’ont pas été validés avec de vraies réponses PRIM.
-        </p>
-      )}
-      <form onSubmit={submit} className="stack-form">
-        <label>
-          {configured ? "Remplacer la clé API PRIM" : "Clé API PRIM"}
-          <input
-            type="password"
-            required
-            maxLength={500}
-            autoComplete="off"
-            value={apiKey}
-            onChange={(event) => setApiKey(event.target.value)}
-          />
-        </label>
-        <button
-          type="submit"
-          className="primary"
-          disabled={busy || !apiKey.trim()}
-        >
-          Chiffrer et enregistrer
-        </button>
-      </form>
-      {notice && (
-        <p className="notice" role="status">
-          {notice}
-        </p>
-      )}
-      {error && (
-        <p className="error" role="alert">
-          {error}
-        </p>
-      )}
+      <p className={config.motisConfigured ? "notice" : "warning"}>
+        MOTIS {config.motisConfigured ? "configuré" : "non configuré"} · aucune
+        clé PRIM n’est demandée dans ce mode.
+      </p>
+      <p className="muted">
+        Moteur : {config.versions.engine ?? "non renseigné"}
+        <br />
+        GTFS : {config.versions.gtfs ?? "non renseigné"} · OSM :{" "}
+        {config.versions.osm ?? "non renseigné"}
+        <br />
+        Géoplateforme : {config.versions.geoplateforme ?? "non renseigné"}
+        <br />
+        Validité GTFS : {config.versions.validFrom ?? "inconnue"} au{" "}
+        {config.versions.validUntil ?? "inconnue"}
+      </p>
+      <details className="technical-details">
+        <summary>Version du cache</summary>
+        <code>{config.providerKey}</code>
+      </details>
     </div>
   );
 }

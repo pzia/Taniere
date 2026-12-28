@@ -26,7 +26,8 @@
     "secret:credentials-kek": "node scripts/generate-credentials-kek.mjs",
     "secret:mcp": "node scripts/generate-mcp-secret.mjs",
     "secret:mcp:store": "node scripts/store-mcp-secret.mjs",
-    "smoke": "node scripts/smoke.mjs"
+    "smoke": "node scripts/smoke.mjs",
+    "benchmark:mobility": "node scripts/benchmark-mobility.mjs"
   },
   "dependencies": {
     "leaflet": "^1.9.4",

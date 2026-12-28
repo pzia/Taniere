@@ -9,7 +9,7 @@ import {
   stableJson,
 } from "../src/worker/db";
 import { Repository } from "../src/worker/repository";
-import { consumeTravelMessage } from "../src/worker/travel";
+import { consumeTravelMessage } from "../src/worker/travel-consumer";
 import {
   destinationInputSchema,
   propertyCreateSchema,
@@ -95,7 +95,7 @@ async function putTravel(
 ): Promise<void> {
   await database.db
     .prepare(
-      `INSERT INTO travel_times (
+      `INSERT INTO travel_estimations (
         id, location_id, destination_id, destination_version, mode, context_key,
         duration_seconds, distance_m, status, fetched_at, expires_at
       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'ok', ?, ?)`,
@@ -210,7 +210,7 @@ describe("fraîcheur des listes et des caches", () => {
     });
 
     await database.db
-      .prepare("UPDATE travel_times SET expires_at = ?")
+      .prepare("UPDATE travel_estimations SET expires_at = ?")
       .bind(isoFromNow(-1))
       .run();
     expect(
@@ -273,7 +273,7 @@ describe("fraîcheur des listes et des caches", () => {
     ).toHaveLength(0);
   });
 
-  it("ne rappelle pas PRIM pour un mode encore valide dans une tâche partielle", async () => {
+  it("ne rappelle aucun fournisseur pour un ancien message ou un mode encore valide", async () => {
     const { location } = await createPropertyWithLocation();
     const destination = await createDestination();
     await putTravel(location, destination, "transit", 1800);
@@ -288,13 +288,83 @@ describe("fraîcheur des listes et des caches", () => {
       expect(fetchSpy).not.toHaveBeenCalled();
       const stored = await database.db
         .prepare(
-          "SELECT duration_seconds FROM travel_times WHERE location_id = ? AND mode = 'transit'",
+          "SELECT duration_seconds FROM travel_estimations WHERE location_id = ? AND mode = 'transit'",
         )
         .bind(location.id)
         .first<{ duration_seconds: number }>();
       expect(stored?.duration_seconds).toBe(1800);
+      expect((await repository.listTravelJobs())[0]?.last_error).toContain(
+        "fournisseur de mobilité obsolète",
+      );
     } finally {
       fetchSpy.mockRestore();
     }
+  });
+
+  it("isole les versions fournisseur et conserve le rollback PRIM", async () => {
+    const { location } = await createPropertyWithLocation();
+    const destination = await createDestination();
+    await putTravel(location, destination, "walk", 1200);
+    await putTravel(location, destination, "transit", 1800);
+    const motisRepository = new Repository(
+      database.db,
+      undefined,
+      "ban-motis:v2",
+    );
+
+    expect(
+      await motisRepository.listProperties(travelFilters(destination)),
+    ).toHaveLength(0);
+    const jobs = await motisRepository.listTravelJobs();
+    expect(jobs).toHaveLength(1);
+    expect(jobs[0]!.provider_key).toBe("ban-motis:v2");
+    expect(
+      await repository.listProperties(travelFilters(destination)),
+    ).toHaveLength(1);
+
+    for (const [mode, duration] of [
+      ["walk", 1300],
+      ["transit", 1900],
+    ] as const) {
+      await motisRepository.recordTravelResult(
+        jobs[0]!,
+        {
+          mode,
+          status: "ok",
+          duration_seconds: duration,
+          distance_m: null,
+          departure_at: null,
+          arrival_at: null,
+          error_message: null,
+          estimation: {
+            provider: "motis",
+            schedule_type: "theoretical",
+            requested_at: "2027-01-05T08:30:00.000Z",
+            engine_version: "v2",
+            gtfs_version: "gtfs-v2",
+            osm_version: "osm-v2",
+            data_valid_from: "2026-12-25",
+            data_valid_until: "2027-01-26",
+          },
+        },
+        3600,
+      );
+    }
+
+    expect(
+      await motisRepository.listProperties(travelFilters(destination)),
+    ).toHaveLength(1);
+    expect(
+      await repository.listProperties(travelFilters(destination)),
+    ).toHaveLength(1);
+    const versions = await database.db
+      .prepare(
+        "SELECT provider_key, COUNT(*) AS count FROM travel_estimations GROUP BY provider_key ORDER BY provider_key",
+      )
+      .all<{ provider_key: string; count: number }>();
+    expect(versions.results).toEqual([
+      { provider_key: "ban-motis:v2", count: 2 },
+      { provider_key: "prim:base_schedule", count: 2 },
+    ]);
   });
 });

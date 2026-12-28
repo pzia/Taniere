@@ -14,10 +14,13 @@ import type { Row } from "./db";
 import { ConflictError, DomainError, ValidationError } from "./errors";
 import { parseWithSchema } from "./http";
 import type { Repository } from "./repository";
-import type { PrimService } from "./travel";
+import type { MobilityProvider } from "./travel";
 
 type AddressEnrichmentInput = z.infer<typeof addressEnrichmentSchema>;
-type GeocodePicker = Pick<PrimService, "searchAddress">;
+type GeocodePicker = Pick<
+  MobilityProvider,
+  "searchAddress" | "selectAddress"
+> & { readonly source?: string };
 
 interface ResolvedCoordinates {
   latitude: number;
@@ -31,7 +34,7 @@ export class AddressEnrichmentService {
   constructor(
     private readonly db: D1Database,
     private readonly repository: Repository,
-    private readonly prim?: GeocodePicker,
+    private readonly mobility?: GeocodePicker,
   ) {}
 
   private async replay(
@@ -76,28 +79,31 @@ export class AddressEnrichmentService {
         sourceReference: null,
       };
     }
-    if (!this.prim) {
+    if (!this.mobility) {
       throw new DomainError(
         503,
         "prim_not_configured",
-        "Fournir les coordonnées ou configurer PRIM pour géocoder la candidate",
+        "Fournir les coordonnées ou configurer un fournisseur de géocodage",
       );
     }
-    const results: GeocodeResult[] = await this.prim.searchAddress(
+    const results: GeocodeResult[] = await this.mobility.searchAddress(
       input.candidate_address,
     );
-    const result = results[0];
-    if (!result)
+    const result = this.mobility.selectAddress
+      ? this.mobility.selectAddress(results, input.geocode_result_id)
+      : results[0];
+    if (!result) {
       throw new ValidationError(
-        "PRIM n’a retourné aucune coordonnée pour cette adresse",
+        `${this.mobility.source ?? "prim"} n’a retourné aucune coordonnée pour cette adresse`,
       );
+    }
     return {
       latitude: result.latitude,
       longitude: result.longitude,
       precision:
         input.precision ??
         (result.precision === "manual" ? "approximate" : result.precision),
-      source: "prim",
+      source: this.mobility.source ?? "prim",
       sourceReference: result.source_reference,
     };
   }

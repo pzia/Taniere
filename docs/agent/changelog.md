@@ -1,5 +1,13 @@
 # Journal des changements du guide
 
+## docs 1.3.0 — API 1.3.0 — 2026-12-28
+
+- PRIM désactivé dans la fabrique, l’API et l’UI, sans clé demandée ni appel de repli ; les anciennes données restent isolées pour le rollback.
+- Géocodage BAN avec score, type et revue `geocode_result_id` des adresses ambiguës ; marche Géoplateforme et multimodal MOTIS séparés, sans addition de durées ni temps réel.
+- Estimations théoriques avec contexte, versions moteur/GTFS/OSM et validité dans les API, MCP, cartes et exports ; erreurs de timeout, quota, réponse invalide, absence de route et GTFS expiré distinguées.
+- Cache partitionné par `provider_key`, tables additives préservant les fournisseurs et ancien historique, avec TTL maximal de sept jours inchangé.
+- Prototype réel MOTIS `v2.11.4` : import de 59,814 s et couvertures locales de 40/40 en multimodal, marche MOTIS et marche Géoplateforme ; recette de l’infrastructure cible et du retour arrière encore requise.
+
 ## docs 1.2.0 — API 1.2.0 — 2026-12-28
 
 - Initialisation atomique du compte unique à la première connexion, sans mot de passe prédéfini.

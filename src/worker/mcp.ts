@@ -12,7 +12,7 @@ import { DomainError, ValidationError } from "./errors";
 import { json, parseWithSchema, readJson } from "./http";
 import { MCP_TOOL_DEFINITIONS } from "./mcp-tools";
 import type { Env } from "./env";
-import { PrimService } from "./travel";
+import { createMobilityProvider } from "./mobility";
 import type { Repository } from "./repository";
 import {
   agentLocationSchema,
@@ -81,11 +81,11 @@ async function callTool(
   repository: Repository,
 ): Promise<Record<string, unknown>> {
   const args = argsObject(input);
-  const prim = new PrimService(env, repository);
+  const mobility = createMobilityProvider(env, repository);
   const addressEnrichment = new AddressEnrichmentService(
     env.DB,
     repository,
-    prim,
+    mobility,
   );
   const businessActions = new BusinessActionService(
     env.DB,
@@ -161,7 +161,7 @@ async function callTool(
         args,
         z.object({ query: z.string().trim().min(3).max(200) }).strict(),
       );
-      return withDocs({ results: await prim.searchAddress(query) }, env);
+      return withDocs({ results: await mobility.searchAddress(query) }, env);
     }
     case "list_destinations":
       return withDocs(
