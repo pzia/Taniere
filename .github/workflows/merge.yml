@@ -10,27 +10,21 @@ permissions:
   pull-requests: read
 
 jobs:
-  merge-standard:
+  preflight:
     if: ${{ github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'pull_request' }}
     runs-on: ubuntu-latest
     permissions:
-      contents: write
-      pull-requests: write
+      contents: read
+      pull-requests: read
+    outputs:
+      merge: ${{ steps.preflight.outputs.merge }}
     steps:
-      - id: app
-        uses: actions/create-github-app-token@v2
+      - id: preflight
+        uses: actions/github-script@v7
         with:
-          app-id: ${{ secrets.MERGE_APP_ID }}
-          private-key: ${{ secrets.MERGE_APP_PRIVATE_KEY }}
-          owner: ${{ github.repository_owner }}
-          repositories: ${{ github.event.repository.name }}
-          permission-contents: write
-          permission-pull-requests: write
-      - uses: actions/github-script@v7
-        with:
-          github-token: ${{ steps.app.outputs.token }}
           script: |
             const run = context.payload.workflow_run;
+            core.setOutput("merge", "false");
             const reference = run.pull_requests?.[0];
             if (!reference) {
               console.log("Fusion bloquée : pull request introuvable dans l’événement.");
@@ -61,6 +55,40 @@ jobs:
             const secretPattern = /-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----|gh[pousr]_[A-Za-z0-9]{30,}|AIza[A-Za-z0-9_-]{30,}|xox[baprs]-[A-Za-z0-9-]{10,}/;
             const secretFiles = files.filter((file) => secretPattern.test(file.patch ?? ""));
             if (secretFiles.length) return block(`secret potentiel : ${secretFiles.map((file) => file.filename).join(", ")}`);
+            core.setOutput("merge", "true");
+  merge-standard:
+    needs: preflight
+    if: ${{ needs.preflight.outputs.merge == 'true' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - id: app
+        uses: actions/create-github-app-token@v2
+        with:
+          app-id: ${{ secrets.MERGE_APP_ID }}
+          private-key: ${{ secrets.MERGE_APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: ${{ github.event.repository.name }}
+          permission-contents: write
+          permission-pull-requests: write
+      - uses: actions/github-script@v7
+        with:
+          github-token: ${{ steps.app.outputs.token }}
+          script: |
+            const run = context.payload.workflow_run;
+            const reference = run.pull_requests?.[0];
+            if (!reference) throw new Error("Pull request introuvable");
+            const { data: pr } = await github.rest.pulls.get({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              pull_number: reference.number,
+            });
+            if (pr.draft || pr.labels.some((label) => label.name === "manual-required")) {
+              throw new Error("La PR est devenue manuelle pendant le preflight");
+            }
+            if (pr.head.sha !== run.head_sha) throw new Error("Le SHA a changé pendant le preflight");
             await github.rest.pulls.merge({
               owner: context.repo.owner,
               repo: context.repo.repo,
