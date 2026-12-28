@@ -1,7 +1,12 @@
 import { z } from "zod";
+import {
+  businessActionProposalFilterSchema,
+  businessActionProposalSchema,
+} from "../shared/business-actions";
 import { AGENT_DOCS, AGENT_DOCS_UPDATED_AT } from "./generated/agent-docs";
 import type { AgentDocTopic } from "./generated/agent-docs";
 import { AuthService } from "./auth";
+import { BusinessActionService } from "./business-actions";
 import { DomainError, ValidationError } from "./errors";
 import { json, parseWithSchema, readJson } from "./http";
 import { MCP_TOOL_DEFINITIONS } from "./mcp-tools";
@@ -76,6 +81,7 @@ async function callTool(
 ): Promise<Record<string, unknown>> {
   const args = argsObject(input);
   const prim = new PrimService(env, repository);
+  const businessActions = new BusinessActionService(env.DB, repository);
   switch (name) {
     case "get_agent_documentation": {
       const { topic } = parseWithSchema(
@@ -256,6 +262,38 @@ async function callTool(
       );
       return withDocs(
         { proposals: await repository.listMergeProposals(propertyId) },
+        env,
+      );
+    }
+    case "list_business_actions": {
+      const { include_inactive: includeInactive } = parseWithSchema(
+        args,
+        z
+          .object({ include_inactive: z.boolean().optional().default(false) })
+          .strict(),
+      );
+      return withDocs(
+        {
+          actions: await businessActions.listBusinessActions(includeInactive),
+        },
+        env,
+      );
+    }
+    case "propose_business_action": {
+      const input = parseWithSchema(args, businessActionProposalSchema);
+      return withDocs(
+        {
+          proposal: await businessActions.proposeBusinessAction(input, "agent"),
+        },
+        env,
+      );
+    }
+    case "list_business_action_proposals": {
+      const filter = parseWithSchema(args, businessActionProposalFilterSchema);
+      return withDocs(
+        {
+          proposals: await businessActions.listBusinessActionProposals(filter),
+        },
         env,
       );
     }

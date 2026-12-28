@@ -1,0 +1,504 @@
+import { useCallback, useEffect, useState } from "react";
+import type { FormEvent } from "react";
+import { api, errorMessage } from "../api";
+import type {
+  BusinessAction,
+  BusinessActionAudit,
+  BusinessActionProposal,
+} from "../shared/types";
+
+const defaultSchema = JSON.stringify(
+  {
+    type: "object",
+    properties: {
+      label: { type: "string", minLength: 1, maxLength: 200 },
+    },
+    required: ["label"],
+    additionalProperties: false,
+  },
+  null,
+  2,
+);
+
+export function BusinessActionsPanel() {
+  const [actions, setActions] = useState<BusinessAction[]>([]);
+  const [proposals, setProposals] = useState<BusinessActionProposal[]>([]);
+  const [editing, setEditing] = useState<BusinessAction | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  const reload = useCallback(async () => {
+    setError("");
+    try {
+      const [actionResult, proposalResult] = await Promise.all([
+        api<{ actions: BusinessAction[] }>("/api/business-actions"),
+        api<{ proposals: BusinessActionProposal[] }>(
+          "/api/business-action-proposals",
+        ),
+      ]);
+      setActions(actionResult.actions);
+      setProposals(proposalResult.proposals);
+    } catch (caught) {
+      setError(errorMessage(caught));
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void reload();
+  }, [reload]);
+
+  return (
+    <div className="stack-form">
+      <header className="section-header">
+        <div>
+          <h3>Actions métiers et revue</h3>
+          <p className="muted">
+            L’agent propose une intention. Seul l’utilisateur peut
+            l’administrer, l’accepter, la modifier, la refuser ou déclencher son
+            exécution.
+          </p>
+        </div>
+        <button type="button" onClick={() => void reload()}>
+          Actualiser
+        </button>
+      </header>
+      {error && (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      )}
+      {loading ? (
+        <p role="status">Chargement du catalogue et des propositions…</p>
+      ) : (
+        <>
+          <section className="card stack-form">
+            <h4>
+              {editing ? "Modifier une action" : "Nouvelle action déclarative"}
+            </h4>
+            <ActionForm
+              key={editing ? `${editing.key}-${editing.version}` : "new"}
+              action={editing ?? undefined}
+              onSaved={async () => {
+                setEditing(null);
+                await reload();
+              }}
+              onCancel={() => setEditing(null)}
+            />
+          </section>
+          <section className="stack-form">
+            <h4>Catalogue ({actions.length})</h4>
+            {actions.map((action) => (
+              <article className="card" key={`${action.key}-${action.version}`}>
+                <div className="section-header">
+                  <div>
+                    <h4>
+                      {action.name} · <code>{action.key}</code>
+                    </h4>
+                    <p>{action.description}</p>
+                  </div>
+                  <button type="button" onClick={() => setEditing(action)}>
+                    Modifier
+                  </button>
+                </div>
+                <p className="muted">
+                  Version {action.version} · cible {action.target} ·{" "}
+                  {action.active ? "active" : "inactive"} · exécuteur{" "}
+                  {action.executor_key ?? "aucun"} ·{" "}
+                  {action.executor_status === "available"
+                    ? "disponible après revue"
+                    : "integration_required"}
+                </p>
+                <pre>{JSON.stringify(action.parameter_schema, null, 2)}</pre>
+              </article>
+            ))}
+          </section>
+          <section className="stack-form">
+            <h4>Propositions à revoir ({proposals.length})</h4>
+            {proposals.length === 0 && (
+              <p className="muted">Aucune proposition enregistrée.</p>
+            )}
+            {proposals.map((proposal) => (
+              <ProposalCard
+                key={`${proposal.id}-${proposal.version}`}
+                proposal={proposal}
+                onChanged={reload}
+              />
+            ))}
+          </section>
+        </>
+      )}
+    </div>
+  );
+}
+
+function ActionForm({
+  action,
+  onSaved,
+  onCancel,
+}: {
+  action?: BusinessAction;
+  onSaved: () => Promise<void>;
+  onCancel: () => void;
+}) {
+  const [form, setForm] = useState({
+    key: action?.key ?? "",
+    name: action?.name ?? "",
+    description: action?.description ?? "",
+    target: action?.target ?? "global",
+    active: action?.active ?? true,
+    executor_key: action?.executor_key ?? "",
+    schema: action
+      ? JSON.stringify(action.parameter_schema, null, 2)
+      : defaultSchema,
+  });
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
+    setBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      const parameterSchema = JSON.parse(form.schema) as unknown;
+      await api(
+        action
+          ? `/api/business-actions/${action.key}`
+          : "/api/business-actions",
+        {
+          method: action ? "PATCH" : "POST",
+          body: {
+            key: form.key,
+            name: form.name,
+            description: form.description,
+            target: form.target,
+            active: form.active,
+            executor_key: form.executor_key || null,
+            parameter_schema: parameterSchema,
+            ...(action ? { version: action.version } : {}),
+          },
+        },
+      );
+      setNotice(
+        action
+          ? "Action mise à jour. Les propositions antérieures conserveront leur version."
+          : "Action enregistrée dans D1 et immédiatement visible par le MCP si elle est active.",
+      );
+      if (!action) {
+        setForm((state) => ({ ...state, key: "", name: "", description: "" }));
+      }
+      await onSaved();
+    } catch (caught) {
+      setError(errorMessage(caught));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <form onSubmit={submit} className="stack-form">
+      <div className="form-grid">
+        <label>
+          Clé stable
+          <input
+            required
+            disabled={Boolean(action)}
+            pattern="[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*"
+            maxLength={120}
+            value={form.key}
+            onChange={(event) =>
+              setForm((state) => ({ ...state, key: event.target.value }))
+            }
+            placeholder="custom.action"
+          />
+        </label>
+        <label>
+          Nom
+          <input
+            required
+            maxLength={120}
+            value={form.name}
+            onChange={(event) =>
+              setForm((state) => ({ ...state, name: event.target.value }))
+            }
+          />
+        </label>
+        <label>
+          Cible
+          <select
+            value={form.target}
+            onChange={(event) =>
+              setForm((state) => ({
+                ...state,
+                target: event.target.value as "property" | "global",
+              }))
+            }
+          >
+            <option value="global">Globale</option>
+            <option value="property">Bien immobilier</option>
+          </select>
+        </label>
+        <label>
+          Identifiant d’exécuteur
+          <input
+            list="business-executor-options"
+            pattern="[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*"
+            maxLength={120}
+            value={form.executor_key}
+            onChange={(event) =>
+              setForm((state) => ({
+                ...state,
+                executor_key: event.target.value,
+              }))
+            }
+            placeholder="future.action ou vide"
+          />
+          <datalist id="business-executor-options">
+            <option value="property.add_comment" />
+          </datalist>
+          <small>
+            Vide ou identifiant futur = integration_required. Seul
+            property.add_comment est allowlisté pour une cible property ; aucune
+            URL ni aucun code n’est accepté.
+          </small>
+        </label>
+      </div>
+      <label>
+        Description
+        <textarea
+          required
+          maxLength={2000}
+          value={form.description}
+          onChange={(event) =>
+            setForm((state) => ({
+              ...state,
+              description: event.target.value,
+            }))
+          }
+        />
+      </label>
+      <label>
+        Schéma JSON des paramètres
+        <textarea
+          required
+          rows={12}
+          spellCheck={false}
+          value={form.schema}
+          onChange={(event) =>
+            setForm((state) => ({ ...state, schema: event.target.value }))
+          }
+        />
+        <small>
+          Objet JSON Schema strict ; scalaires et tableaux uniquement, sans code
+          ni URL d’exécution.
+        </small>
+      </label>
+      <label className="checkbox">
+        <input
+          type="checkbox"
+          checked={form.active}
+          onChange={(event) =>
+            setForm((state) => ({ ...state, active: event.target.checked }))
+          }
+        />{" "}
+        Action active et visible par le MCP
+      </label>
+      <div className="button-row">
+        <button type="submit" className="primary" disabled={busy}>
+          {action ? "Enregistrer la version" : "Créer l’action"}
+        </button>
+        {action && (
+          <button type="button" onClick={onCancel} disabled={busy}>
+            Annuler
+          </button>
+        )}
+      </div>
+      {notice && <p className="notice">{notice}</p>}
+      {error && (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      )}
+    </form>
+  );
+}
+
+function ProposalCard({
+  proposal,
+  onChanged,
+}: {
+  proposal: BusinessActionProposal;
+  onChanged: () => Promise<void>;
+}) {
+  const [parameters, setParameters] = useState(
+    JSON.stringify(proposal.parameters, null, 2),
+  );
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [audit, setAudit] = useState<BusinessActionAudit[] | null>(null);
+
+  const review = async (
+    action: "accept" | "modify" | "reject",
+    withParameters = false,
+  ) => {
+    setBusy(true);
+    setError("");
+    try {
+      await api(`/api/business-action-proposals/${proposal.id}/review`, {
+        method: "POST",
+        body: {
+          version: proposal.version,
+          action,
+          ...(withParameters
+            ? { parameters: JSON.parse(parameters) as unknown }
+            : {}),
+        },
+      });
+      await onChanged();
+    } catch (caught) {
+      setError(errorMessage(caught));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const execute = async () => {
+    setBusy(true);
+    setError("");
+    try {
+      await api(`/api/business-action-proposals/${proposal.id}/execute`, {
+        method: "POST",
+        body: { version: proposal.version },
+      });
+    } catch (caught) {
+      setError(errorMessage(caught));
+    } finally {
+      await onChanged();
+      setBusy(false);
+    }
+  };
+
+  const showAudit = async () => {
+    setError("");
+    try {
+      const result = await api<{ audit: BusinessActionAudit[] }>(
+        `/api/business-action-audit?proposal_id=${proposal.id}`,
+      );
+      setAudit(result.audit);
+    } catch (caught) {
+      setError(errorMessage(caught));
+    }
+  };
+
+  return (
+    <article className="card stack-form">
+      <div className="section-header">
+        <div>
+          <h4>
+            {proposal.action_key} · version action {proposal.action_version}
+          </h4>
+          <p>
+            Statut <strong>{proposal.status}</strong> · proposition version{" "}
+            {proposal.version} · par {proposal.proposed_by}
+          </p>
+        </div>
+        <button type="button" onClick={() => void showAudit()}>
+          Audit
+        </button>
+      </div>
+      <p>{proposal.justification}</p>
+      <p className="muted">
+        Preuves :{" "}
+        {proposal.evidence.map((item) => item.reference).join(", ") || "aucune"}
+        {" · "}Cibles : {JSON.stringify(proposal.target_versions)}
+      </p>
+      {proposal.status === "proposed" ? (
+        <label>
+          Paramètres à valider ou modifier
+          <textarea
+            rows={7}
+            spellCheck={false}
+            value={parameters}
+            onChange={(event) => setParameters(event.target.value)}
+          />
+        </label>
+      ) : (
+        <pre>{JSON.stringify(proposal.parameters, null, 2)}</pre>
+      )}
+      {proposal.review_note && <p>Note de revue : {proposal.review_note}</p>}
+      {proposal.error_message && (
+        <p className="error" role="alert">
+          {proposal.error_message}
+        </p>
+      )}
+      <div className="button-row">
+        {proposal.status === "proposed" && (
+          <>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => void review("modify", true)}
+            >
+              Enregistrer la modification
+            </button>
+            <button
+              type="button"
+              className="primary"
+              disabled={busy}
+              onClick={() => void review("accept")}
+            >
+              Accepter
+            </button>
+          </>
+        )}
+        {proposal.status === "accepted" && (
+          <button
+            type="button"
+            className="primary"
+            disabled={busy}
+            onClick={() => void execute()}
+          >
+            Exécuter maintenant
+          </button>
+        )}
+        {["proposed", "accepted", "integration_required"].includes(
+          proposal.status,
+        ) && (
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => void review("reject")}
+          >
+            Refuser
+          </button>
+        )}
+      </div>
+      {proposal.status === "integration_required" && (
+        <p className="warning">
+          Intention sans exécuteur allowlisté : aucune exécution ne peut être
+          simulée. Ajoutez une intégration par une nouvelle version de l’action.
+        </p>
+      )}
+      {audit && (
+        <div>
+          <h5>Journal d’audit</h5>
+          <ul>
+            {audit.map((entry) => (
+              <li key={entry.id}>
+                {entry.created_at} · {entry.author} · {entry.status}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {error && (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      )}
+    </article>
+  );
+}

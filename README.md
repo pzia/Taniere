@@ -16,6 +16,7 @@ La [spécification initiale](docs/specifications/recherche-immobiliere-paris.md)
 - Propositions de fusion de doublons non destructives avec revue utilisateur et contrôle atomique des versions.
 - Localisation historique, rayon d’incertitude, scores déclaré/validé et propositions agent.
 - Notes utilisateur et agent séparées, métadonnées typées, statuts et filtres sauvegardés dans D1.
+- Catalogue d’actions déclaratives personnalisé dans D1, propositions MCP idempotentes et revue utilisateur avant toute exécution allowlistée.
 - Création atomique du compte à la première connexion, sessions PBKDF2/CSRF et secrets MCP hashés avec rotation.
 - Clé PRIM saisie dans l’UI, chiffrée AES-GCM dans D1 avec une clé extérieure, jamais affichée ni journalisée.
 - PWA avec service worker limité au socle statique ; `/api/*` et `/mcp` restent réseau uniquement.
@@ -44,7 +45,7 @@ npm run secret:mcp
 npm run secret:mcp:store
 ```
 
-Ouvrir vous-même `.mcp-secret.json` pour copier le secret dans le connecteur Vibe ; ne le collez pas dans une conversation. L’URL locale est `http://127.0.0.1:8787/mcp`, avec `Authorization: Bearer <secret>`. L’outil `get_agent_documentation` documente les 17 outils et les sept chapitres du guide.
+Ouvrir vous-même `.mcp-secret.json` pour copier le secret dans le connecteur Vibe ; ne le collez pas dans une conversation. L’URL locale est `http://127.0.0.1:8787/mcp`, avec `Authorization: Bearer <secret>`. L’outil `get_agent_documentation` documente les 20 outils et les sept chapitres du guide.
 
 ## Vérifications
 

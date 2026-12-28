@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { api, errorMessage } from "../api";
 import type { AgentKeyMetadata } from "../worker/auth";
+import { BusinessActionsPanel } from "./BusinessActionsPanel";
 import type {
   Destination,
   GeocodeResult,
@@ -21,7 +22,13 @@ interface SettingsPanelProps {
 }
 
 type SettingsTab =
-  "destinations" | "statuses" | "metadata" | "travel" | "prim" | "access";
+  | "destinations"
+  | "statuses"
+  | "metadata"
+  | "actions"
+  | "travel"
+  | "prim"
+  | "access";
 
 export function SettingsPanel({
   statuses,
@@ -70,6 +77,13 @@ export function SettingsPanel({
         </button>
         <button
           type="button"
+          className={tab === "actions" ? "active" : ""}
+          onClick={() => setTab("actions")}
+        >
+          Actions métiers
+        </button>
+        <button
+          type="button"
           className={tab === "travel" ? "active" : ""}
           onClick={() => setTab("travel")}
         >
@@ -105,6 +119,7 @@ export function SettingsPanel({
           onChanged={onReferenceChanged}
         />
       )}
+      {tab === "actions" && <BusinessActionsPanel />}
       {tab === "travel" && (
         <TravelSection jobs={jobs} onChanged={onReferenceChanged} />
       )}

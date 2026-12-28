@@ -259,6 +259,101 @@ export interface GeocodeResult {
   source_reference: string | null;
 }
 
+export type BusinessActionTarget = "property" | "global";
+export type BusinessActionExecutorKey = string;
+export type BusinessActionStatus =
+  | "proposed"
+  | "accepted"
+  | "rejected"
+  | "integration_required"
+  | "executed"
+  | "failed";
+
+export interface BusinessParameterField {
+  type: "string" | "number" | "integer" | "boolean" | "array";
+  description?: string;
+  enum?: Array<string | number | boolean>;
+  minLength?: number;
+  maxLength?: number;
+  pattern?: string;
+  minimum?: number;
+  maximum?: number;
+  exclusiveMinimum?: number;
+  exclusiveMaximum?: number;
+  minItems?: number;
+  maxItems?: number;
+  items?: {
+    type: "string" | "number" | "integer" | "boolean";
+  };
+}
+
+export interface BusinessParameterSchema {
+  type: "object";
+  description?: string;
+  properties: Record<string, BusinessParameterField>;
+  required?: string[];
+  additionalProperties?: false;
+}
+
+export interface BusinessAction {
+  key: string;
+  name: string;
+  description: string;
+  target: BusinessActionTarget;
+  parameter_schema: BusinessParameterSchema;
+  version: number;
+  active: boolean;
+  executor_key: BusinessActionExecutorKey | null;
+  executor_status: "available" | "integration_required";
+  author: Author;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface BusinessActionEvidence {
+  type: "listing" | "photo" | "note" | "observation" | "other";
+  reference: string;
+  detail: string | null;
+}
+
+export interface BusinessActionTargetVersion {
+  target_type: "property";
+  target_id: string;
+  version: number;
+}
+
+export interface BusinessActionProposal {
+  id: string;
+  action_key: string;
+  action_version: number;
+  parameters: Record<string, unknown>;
+  justification: string;
+  evidence: BusinessActionEvidence[];
+  target_versions: BusinessActionTargetVersion[];
+  status: BusinessActionStatus;
+  version: number;
+  proposed_by: Author;
+  created_at: string;
+  updated_at: string;
+  reviewed_by: Author | null;
+  reviewed_at: string | null;
+  review_note: string | null;
+  idempotency_key: string;
+  execution_result: Record<string, unknown> | null;
+  error_message: string | null;
+}
+
+export interface BusinessActionAudit {
+  id: string;
+  proposal_id: string | null;
+  action_key: string;
+  action_version: number;
+  status: string;
+  author: Author;
+  details: Record<string, unknown>;
+  created_at: string;
+}
+
 export interface ApiErrorBody {
   error: {
     code: string;

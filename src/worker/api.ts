@@ -1,4 +1,11 @@
 import { z } from "zod";
+import {
+  businessActionCreateSchema,
+  businessActionExecuteSchema,
+  businessActionProposalFilterSchema,
+  businessActionReviewSchema,
+  businessActionUpdateSchema,
+} from "../shared/business-actions";
 import type { PropertyFilters } from "../shared/types";
 import {
   commentInputSchema,
@@ -19,6 +26,7 @@ import {
   userLocationSchema,
 } from "../shared/validation";
 import { AuthService } from "./auth";
+import { BusinessActionService } from "./business-actions";
 import { CredentialService } from "./credentials";
 import { DomainError, NotFoundError, ValidationError } from "./errors";
 import type { Env } from "./env";
@@ -122,6 +130,7 @@ export async function handleApi(
   repository: Repository,
 ): Promise<Response> {
   const auth = new AuthService(env.DB, env);
+  const businessActions = new BusinessActionService(env.DB, repository);
   const parts = segments(request);
   const path = `/${parts.join("/")}`;
 
@@ -281,6 +290,90 @@ export async function handleApi(
         201,
       );
     }
+  }
+  if (path === "/api/business-actions") {
+    if (request.method === "GET") {
+      return json({ actions: await businessActions.listBusinessActions(true) });
+    }
+    method(request, "POST");
+    return json(
+      {
+        action: await businessActions.createBusinessAction(
+          await readValidated(request, businessActionCreateSchema),
+          "user",
+        ),
+      },
+      201,
+    );
+  }
+  if (parts[1] === "business-actions" && parts[2] && parts.length === 3) {
+    method(request, "PATCH");
+    return json({
+      action: await businessActions.updateBusinessAction(
+        parts[2],
+        await readValidated(request, businessActionUpdateSchema),
+        "user",
+      ),
+    });
+  }
+  if (path === "/api/business-action-proposals") {
+    method(request, "GET");
+    const query = new URL(request.url).searchParams;
+    const filter = parseWithSchema(
+      {
+        status: query.get("status") ?? undefined,
+        action_key: query.get("action_key") ?? undefined,
+      },
+      businessActionProposalFilterSchema,
+    );
+    return json({
+      proposals: await businessActions.listBusinessActionProposals(filter),
+    });
+  }
+  if (
+    parts[1] === "business-action-proposals" &&
+    parts[2] &&
+    parts[3] === "review" &&
+    parts.length === 4
+  ) {
+    method(request, "POST", "PATCH");
+    return json({
+      proposal: await businessActions.reviewBusinessActionProposal(
+        uuid(parts[2]),
+        await readValidated(request, businessActionReviewSchema),
+        "user",
+      ),
+    });
+  }
+  if (
+    parts[1] === "business-action-proposals" &&
+    parts[2] &&
+    parts[3] === "execute" &&
+    parts.length === 4
+  ) {
+    method(request, "POST");
+    const proposal = await businessActions.executeBusinessActionProposal(
+      uuid(parts[2]),
+      await readValidated(request, businessActionExecuteSchema),
+      "user",
+    );
+    return json(
+      { proposal },
+      proposal.status === "executed"
+        ? 200
+        : proposal.status === "failed"
+          ? 502
+          : 409,
+    );
+  }
+  if (path === "/api/business-action-audit") {
+    method(request, "GET");
+    const proposalId = new URL(request.url).searchParams.get("proposal_id");
+    return json({
+      audit: await businessActions.listBusinessActionAudit(
+        proposalId ? uuid(proposalId) : undefined,
+      ),
+    });
   }
   if (path === "/api/statuses") {
     if (request.method === "GET")

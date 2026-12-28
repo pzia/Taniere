@@ -6,6 +6,7 @@
 - Clé PRIM saisie et remplacée dans l’UI authentifiée, chiffrée AES-GCM et jamais renvoyée par l’API.
 - Bootstrap et mises à jour Cloudflare exécutés localement avec SSO Wrangler, exports D1 locaux automatiques et confirmations, sans R2.
 - Diagnostics PRIM assainis et erreurs structurées par catégorie, sans journaliser les secrets ; la recette PRIM réelle reste externe.
+- Catalogue d’actions déclaratives D1, trois outils MCP statiques, propositions idempotentes et revue utilisateur séparée de l’exécution allowlistée.
 
 ## docs 1.1.0 — API 1.1.0 — 2026-12-28
 
