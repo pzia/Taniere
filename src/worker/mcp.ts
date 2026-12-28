@@ -11,12 +11,14 @@ import { BusinessActionService } from "./business-actions";
 import { DomainError, ValidationError } from "./errors";
 import { json, parseWithSchema, readJson } from "./http";
 import { MCP_TOOL_DEFINITIONS } from "./mcp-tools";
+import { PropertyPhotoService } from "./property-photos";
 import type { Env } from "./env";
 import { createMobilityProvider } from "./mobility";
 import type { Repository } from "./repository";
 import {
   agentLocationSchema,
   agentNotesSchema,
+  agentPhotoSelectionSchema,
   agentPropertyCreateSchema,
   agentPropertyUpdateSchema,
   commentInputSchema,
@@ -92,6 +94,7 @@ async function callTool(
     repository,
     addressEnrichment,
   );
+  const propertyPhotos = new PropertyPhotoService(env.DB, repository);
   switch (name) {
     case "get_agent_documentation": {
       const { topic } = parseWithSchema(
@@ -243,6 +246,21 @@ async function callTool(
     }
     case "propose_address_enrichment": {
       return withDocs(await addressEnrichment.propose(args), env);
+    }
+    case "add_property_photo": {
+      return withDocs(await propertyPhotos.add(args), env);
+    }
+    case "set_property_cover_photo": {
+      const input = parseWithSchema(args, agentPhotoSelectionSchema);
+      return withDocs(
+        {
+          property: await repository.selectPhoto(input.id, {
+            photo_id: input.photo_id,
+            version: input.version,
+          }),
+        },
+        env,
+      );
     }
     case "propose_metadata_definition": {
       const input = parseWithSchema(args, metadataDefinitionSchema);

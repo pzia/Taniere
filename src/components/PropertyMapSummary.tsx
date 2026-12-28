@@ -25,6 +25,13 @@ export function PropertyMapSummary({
       location.precision === "interpolated" ||
       (uncertaintyRadius ?? 0) > 0),
   );
+  const coverSource = property.cover_photo
+    ? property.urls.some((url) => url.id === property.cover_photo?.url_id)
+      ? "annonce associée"
+      : property.cover_photo.author === "agent"
+        ? "apport agent approuvé"
+        : "apport utilisateur explicite"
+    : null;
   return (
     <article
       className="map-property-summary"
@@ -32,6 +39,9 @@ export function PropertyMapSummary({
       data-property-id={property.id}
     >
       <CoverPhoto photo={property.cover_photo} className="map-summary-cover" />
+      {coverSource && (
+        <p className="muted">Source de la photo : {coverSource}</p>
+      )}
       <h3>
         #{property.numeric_id} — {property.address_label}
       </h3>
