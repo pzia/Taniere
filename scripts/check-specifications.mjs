@@ -17,6 +17,7 @@ const required = [
   [initial, "GitHub Actions exécute uniquement la CI en lecture seule", "absence de déploiement GitHub Actions"],
   [addendum, "`bedrooms` est nullable", "règle des chambres dans l’addendum"],
   [addendum, "`property_merge_proposals`", "règle des fusions dans l’addendum"],
+  [addendum, "## 13. Partage ciblé et permaliens", "partage ciblé dans l’addendum"],
   [addendum, "PRIM est le fournisseur unique", "mobilité PRIM dans l’addendum"],
   [addendum, "sans R2", "sauvegardes locales dans l’addendum"],
   [readme, "archive historique 0.7", "lien vers l’archive dans le README"],

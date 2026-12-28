@@ -23,6 +23,7 @@ La [spécification initiale](docs/specifications/recherche-immobiliere-paris.md)
 - Création atomique du compte à la première connexion, sessions PBKDF2/CSRF et secrets MCP hashés avec rotation.
 - PRIM est le fournisseur unique : géocodage et trajets via `/marketplace/v2/navitia`, en horaires `base_schedule`, avec token chiffré et cache partitionné. BAN/MOTIS est conservé uniquement comme adaptateur historique inactif.
 - PWA avec service worker limité au socle statique ; `/api/*` et `/mcp` restent réseau uniquement.
+- Partage natif et copie ciblés avec description, localisation, permalien `/?bien=<numeric_id>` et annonces ; export standard `biens.txt` conservé séparément.
 
 ## Démarrage local
 
@@ -104,6 +105,6 @@ La procédure complète, les fichiers locaux et le smoke authentifié optionnel 
 ## Limites à recetter avant production
 
 - Recette PRIM réelle en préproduction avec le token utilisateur : géocodage, multimodal Navitia et quotas ; valider séparément la marche seule avant de passer `PRIM_WALK_VERIFIED` à `true`.
-- Connecteur MCP personnalisé dans Vibe Work web et application Android cible, avec MCP Inspector.
-- Installation PWA Chrome Android, raccourci Firefox Android et Web Share API/replis sur appareils réels.
+- Connecteur MCP personnalisé validé dans Vibe Work web et sur Android dans #7.
+- Installation PWA Chrome Android et recette du nouveau partage ciblé sur appareils réels. Le raccourci Firefox, le partage natif, l’annulation, la copie, le téléchargement, le hors ligne et la déconnexion ont été validés dans #6 ; la simulation sans Web Share API est écartée par décision utilisateur.
 - Alertes Cloudflare, application de la rétention des exports locaux et protections de la branche `main`. La restauration D1 jetable est documentée dans [`docs/restore-d1.md`](docs/restore-d1.md), avec sa [preuve datée](docs/restore-evidence.md).
