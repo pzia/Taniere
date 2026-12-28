@@ -1,5 +1,10 @@
 # Journal des changements du guide
 
+## docs 1.7.0 — API 1.7.0 — 2026-12-28
+
+- Ajout de `propose_business_action_creation`, `propose_business_action_update`, `propose_business_action_activation` et `list_business_action_definition_proposals`, portant le MCP à 28 outils statiques. Ces outils créent ou lisent des propositions, sans droit d’approbation ou d’exécution.
+- La migration additive 0008 conserve les définitions proposées avec justification, idempotence et versions. Seule la revue utilisateur dans l’UI applique le changement, avec audit avant/après ; l’agent ne choisit aucun exécuteur et une modification préserve l’exécuteur allowlisté existant.
+
 ## docs 1.6.0 — API 1.6.0 — 2026-12-28
 
 - Ajout de `add_property_photo` et `set_property_cover_photo`, portant le MCP à 24 outils statiques, avec approbation utilisateur, version optimiste et auteur de photo tracée.

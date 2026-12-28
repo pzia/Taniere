@@ -312,6 +312,47 @@ export const businessActionUpdateSchema = businessActionCreateSchema.extend({
   version: z.number().int().positive(),
 });
 
+const definitionJustification = z.string().trim().min(1).max(2000);
+const definitionIdempotencyKey = z.string().trim().min(8).max(200);
+const definitionMetadata = {
+  justification: definitionJustification,
+  idempotency_key: definitionIdempotencyKey,
+};
+
+export const businessActionDefinitionCreateSchema = businessActionCreateSchema
+  .omit({ executor_key: true })
+  .extend({ active: z.boolean(), ...definitionMetadata })
+  .strict();
+
+export const businessActionDefinitionUpdateSchema = businessActionUpdateSchema
+  .omit({ executor_key: true })
+  .extend({ active: z.boolean(), ...definitionMetadata })
+  .strict();
+
+export const businessActionDefinitionActivationSchema = z
+  .object({
+    key: businessActionCreateSchema.shape.key,
+    version: z.number().int().positive(),
+    active: z.boolean(),
+    ...definitionMetadata,
+  })
+  .strict();
+
+export const businessActionDefinitionReviewSchema = z
+  .object({
+    version: z.number().int().positive(),
+    action: z.enum(["accept", "reject"]),
+    review_note: z.string().trim().max(1000).optional(),
+  })
+  .strict();
+
+export const businessActionDefinitionFilterSchema = z
+  .object({
+    status: z.enum(["proposed", "applied", "rejected"]).optional(),
+    action_key: businessActionCreateSchema.shape.key.optional(),
+  })
+  .strict();
+
 export const businessActionProposalSchema = z
   .object({
     action_key: actionKeySchema,
@@ -404,6 +445,21 @@ export type BusinessActionCreateInput = z.infer<
 >;
 export type BusinessActionUpdateInput = z.infer<
   typeof businessActionUpdateSchema
+>;
+export type BusinessActionDefinitionCreateInput = z.infer<
+  typeof businessActionDefinitionCreateSchema
+>;
+export type BusinessActionDefinitionUpdateInput = z.infer<
+  typeof businessActionDefinitionUpdateSchema
+>;
+export type BusinessActionDefinitionActivationInput = z.infer<
+  typeof businessActionDefinitionActivationSchema
+>;
+export type BusinessActionDefinitionReviewInput = z.infer<
+  typeof businessActionDefinitionReviewSchema
+>;
+export type BusinessActionDefinitionFilter = z.infer<
+  typeof businessActionDefinitionFilterSchema
 >;
 export type BusinessActionProposalInput = z.infer<
   typeof businessActionProposalSchema

@@ -1,5 +1,9 @@
 import { z } from "zod";
 import {
+  businessActionDefinitionActivationSchema,
+  businessActionDefinitionCreateSchema,
+  businessActionDefinitionFilterSchema,
+  businessActionDefinitionUpdateSchema,
   businessActionProposalFilterSchema,
   businessActionProposalSchema,
 } from "../shared/business-actions";
@@ -7,6 +11,7 @@ import { AddressEnrichmentService } from "./address-enrichment";
 import { AGENT_DOCS, AGENT_DOCS_UPDATED_AT } from "./generated/agent-docs";
 import type { AgentDocTopic } from "./generated/agent-docs";
 import { AuthService } from "./auth";
+import { BusinessActionDefinitionService } from "./business-action-definitions";
 import { BusinessActionService } from "./business-actions";
 import { DomainError, ValidationError } from "./errors";
 import { json, parseWithSchema, readJson } from "./http";
@@ -93,6 +98,10 @@ async function callTool(
     env.DB,
     repository,
     addressEnrichment,
+  );
+  const businessActionDefinitions = new BusinessActionDefinitionService(
+    env.DB,
+    businessActions,
   );
   const propertyPhotos = new PropertyPhotoService(env.DB, repository);
   switch (name) {
@@ -325,6 +334,62 @@ async function callTool(
       return withDocs(
         {
           actions: await businessActions.listBusinessActions(includeInactive),
+        },
+        env,
+      );
+    }
+    case "propose_business_action_creation": {
+      const input = parseWithSchema(args, businessActionDefinitionCreateSchema);
+      return withDocs(
+        {
+          proposal:
+            await businessActionDefinitions.proposeBusinessActionCreation(
+              input,
+              "agent",
+            ),
+        },
+        env,
+      );
+    }
+    case "propose_business_action_update": {
+      const input = parseWithSchema(args, businessActionDefinitionUpdateSchema);
+      return withDocs(
+        {
+          proposal: await businessActionDefinitions.proposeBusinessActionUpdate(
+            input,
+            "agent",
+          ),
+        },
+        env,
+      );
+    }
+    case "propose_business_action_activation": {
+      const input = parseWithSchema(
+        args,
+        businessActionDefinitionActivationSchema,
+      );
+      return withDocs(
+        {
+          proposal:
+            await businessActionDefinitions.proposeBusinessActionActivation(
+              input,
+              "agent",
+            ),
+        },
+        env,
+      );
+    }
+    case "list_business_action_definition_proposals": {
+      const filter = parseWithSchema(
+        args,
+        businessActionDefinitionFilterSchema,
+      );
+      return withDocs(
+        {
+          proposals:
+            await businessActionDefinitions.listBusinessActionDefinitionProposals(
+              filter,
+            ),
         },
         env,
       );

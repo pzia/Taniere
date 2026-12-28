@@ -105,8 +105,8 @@ describe("contrat MCP", () => {
       });
       expect(document.body.result?.structuredContent).toMatchObject({
         topic,
-        docs_version: "1.6.0",
-        api_version: "1.6.0",
+        docs_version: "1.7.0",
+        api_version: "1.7.0",
       });
     }
   });
@@ -226,7 +226,7 @@ describe("contrat MCP", () => {
     });
     expect(recomputed.body.result?.isError).toBe(false);
     expect(recomputed.body.result?.structuredContent).toMatchObject({
-      docs_version: "1.6.0",
+      docs_version: "1.7.0",
     });
     const jobs = recomputed.body.result?.structuredContent?.jobs as TravelJob[];
     expect(jobs).toHaveLength(1);
@@ -267,7 +267,7 @@ describe("contrat MCP", () => {
     expect(invalid.body.result?.isError).toBe(true);
     expect(invalid.body.result?.structuredContent).toMatchObject({
       error: { code: "validation_error" },
-      docs_version: "1.6.0",
+      docs_version: "1.7.0",
     });
     expect(await repository.listTravelJobs()).toHaveLength(2);
   });
