@@ -1,0 +1,581 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="referrer" content="no-referrer" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src https://prim.iledefrance-mobilites.fr; base-uri 'none'"
+    />
+    <title>Prototype PRIM autonome</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        font-family:
+          Inter,
+          ui-sans-serif,
+          system-ui,
+          -apple-system,
+          BlinkMacSystemFont,
+          "Segoe UI",
+          sans-serif;
+        line-height: 1.5;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: #f3f6f8;
+        color: #17242d;
+      }
+      main {
+        width: min(960px, calc(100% - 2rem));
+        margin: 2rem auto;
+      }
+      h1,
+      h2 {
+        line-height: 1.2;
+      }
+      h1 {
+        margin-bottom: 0.5rem;
+      }
+      section,
+      form {
+        background: #fff;
+        border: 1px solid #d7e0e5;
+        border-radius: 0.75rem;
+        padding: 1.25rem;
+        margin-top: 1rem;
+      }
+      .warning {
+        border-left: 0.35rem solid #a15c00;
+        background: #fff7e8;
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 1rem;
+      }
+      label {
+        display: grid;
+        gap: 0.35rem;
+        font-weight: 650;
+      }
+      input,
+      select,
+      button {
+        font: inherit;
+      }
+      input,
+      select {
+        width: 100%;
+        min-height: 2.75rem;
+        border: 1px solid #81929c;
+        border-radius: 0.4rem;
+        padding: 0.55rem 0.65rem;
+        background: #fff;
+        color: #17242d;
+      }
+      input[type="checkbox"] {
+        width: 1.25rem;
+        min-height: 1.25rem;
+      }
+      .checkbox {
+        display: flex;
+        align-items: center;
+        gap: 0.6rem;
+      }
+      .actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.75rem;
+        margin-top: 1rem;
+      }
+      button {
+        min-height: 2.75rem;
+        border: 1px solid #175d78;
+        border-radius: 0.4rem;
+        padding: 0.6rem 1rem;
+        background: #fff;
+        color: #124b61;
+        font-weight: 700;
+        cursor: pointer;
+      }
+      button.primary {
+        background: #175d78;
+        color: #fff;
+      }
+      button:disabled {
+        cursor: wait;
+        opacity: 0.65;
+      }
+      button:focus-visible,
+      input:focus-visible,
+      select:focus-visible {
+        outline: 3px solid #b65c00;
+        outline-offset: 2px;
+      }
+      .hint,
+      .muted {
+        color: #4b5e68;
+        font-size: 0.92rem;
+      }
+      #status {
+        min-height: 1.5rem;
+        font-weight: 700;
+      }
+      #status.error {
+        color: #a12622;
+      }
+      #status.success {
+        color: #176b45;
+      }
+      pre {
+        overflow: auto;
+        max-height: 32rem;
+        padding: 1rem;
+        border-radius: 0.5rem;
+        background: #102832;
+        color: #eef7fa;
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      @media (max-width: 640px) {
+        .grid {
+          grid-template-columns: 1fr;
+        }
+        main {
+          margin: 1rem auto;
+        }
+      }
+      @media (prefers-color-scheme: dark) {
+        body {
+          background: #102832;
+          color: #eef7fa;
+        }
+        section,
+        form {
+          background: #17343f;
+          border-color: #49636e;
+        }
+        input,
+        select {
+          background: #102832;
+          color: #eef7fa;
+          border-color: #8ca4af;
+        }
+        button {
+          background: #17343f;
+          color: #bfe8f5;
+          border-color: #8bc6d8;
+        }
+        button.primary {
+          background: #8bc6d8;
+          color: #102832;
+        }
+        .warning {
+          background: #49371d;
+          border-left-color: #ffc477;
+        }
+        .hint,
+        .muted {
+          color: #c2d3da;
+        }
+        #status.error {
+          color: #ffaaa5;
+        }
+        #status.success {
+          color: #8ce0b7;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Prototype PRIM autonome</h1>
+      <p>
+        Page de diagnostic directe, indépendante de Tanière. Elle appelle
+        uniquement l’API PRIM avec l’en-tête <code>apikey</code>.
+      </p>
+
+      <section class="warning" aria-labelledby="security-title">
+        <h2 id="security-title">Confidentialité et limite navigateur</h2>
+        <p>
+          Le token reste uniquement dans cette page, en mémoire, et n’est ni
+          enregistré ni transmis à un autre domaine. Utilisez de préférence un
+          token de test. Le bouton « Effacer le token » le supprime
+          immédiatement.
+        </p>
+        <p>
+          Un appel direct depuis un navigateur dépend de la politique CORS de
+          PRIM. Si le navigateur bloque la réponse, la page l’indiquera ; elle
+          ne contourne pas cette protection. L’ouverture du fichier local peut
+          produire une origine <code>null</code> refusée par PRIM.
+        </p>
+      </section>
+
+      <form id="playground" autocomplete="off">
+        <label for="token">Token PRIM</label>
+        <input
+          id="token"
+          name="token"
+          type="password"
+          maxlength="500"
+          autocomplete="off"
+          autocapitalize="none"
+          spellcheck="false"
+          required
+        />
+        <p class="hint">
+          Le token est envoyé seulement à
+          <code>prim.iledefrance-mobilites.fr</code>, jamais dans l’URL.
+        </p>
+
+        <label for="operation">Appel à tester</label>
+        <select id="operation" name="operation">
+          <option value="places">Recherche de lieux — GET /places</option>
+          <option value="journeys">Itinéraires — GET /journeys</option>
+        </select>
+
+        <section data-panel="places" aria-label="Paramètres de recherche">
+          <div class="grid">
+            <label>
+              Recherche
+              <input id="query" value="Tour Eiffel" maxlength="200" />
+            </label>
+            <label>
+              Nombre de résultats
+              <input
+                id="place-count"
+                type="number"
+                value="5"
+                min="1"
+                max="10"
+                step="1"
+              />
+            </label>
+          </div>
+        </section>
+
+        <section
+          data-panel="journeys"
+          aria-label="Paramètres d’itinéraire"
+          hidden
+        >
+          <div class="grid">
+            <label>
+              Longitude de départ
+              <input id="from-lon" value="2.3376" inputmode="decimal" />
+            </label>
+            <label>
+              Latitude de départ
+              <input id="from-lat" value="48.8606" inputmode="decimal" />
+            </label>
+            <label>
+              Longitude d’arrivée
+              <input id="to-lon" value="2.2359" inputmode="decimal" />
+            </label>
+            <label>
+              Latitude d’arrivée
+              <input id="to-lat" value="48.8918" inputmode="decimal" />
+            </label>
+            <label>
+              Départ — heure locale du navigateur
+              <input id="datetime" type="datetime-local" />
+            </label>
+            <label>
+              Nombre d’itinéraires
+              <input
+                id="journey-count"
+                type="number"
+                value="3"
+                min="1"
+                max="5"
+                step="1"
+              />
+            </label>
+          </div>
+          <label class="checkbox">
+            <input id="walking" type="checkbox" />
+            Marche seule (<code>direct_path=only</code>)
+          </label>
+          <p class="hint">
+            Les itinéraires utilisent <code>data_freshness=base_schedule</code>.
+          </p>
+        </section>
+
+        <div class="actions">
+          <button class="primary" id="submit" type="submit">
+            Appeler PRIM
+          </button>
+          <button id="clear-token" type="button">Effacer le token</button>
+        </div>
+      </form>
+
+      <section aria-live="polite" aria-atomic="true">
+        <p id="status" role="status"></p>
+        <h2>Requête assainie</h2>
+        <pre id="request">Aucune requête exécutée.</pre>
+        <h2>Réponse</h2>
+        <pre id="response">Aucune réponse reçue.</pre>
+      </section>
+    </main>
+
+    <script>
+      const PRIM_ORIGIN = "https://prim.iledefrance-mobilites.fr";
+      const PRIM_BASE_PATH = "/marketplace/v2";
+      const MAX_RESPONSE_CHARACTERS = 200000;
+
+      function requiredValue(values, key) {
+        const value = String(values[key] ?? "").trim();
+        if (!value) throw new Error(`Paramètre requis : ${key}`);
+        return value;
+      }
+
+      function integerValue(values, key, minimum, maximum) {
+        const value = Number(requiredValue(values, key));
+        if (!Number.isInteger(value) || value < minimum || value > maximum) {
+          throw new Error(
+            `${key} doit être un entier entre ${minimum} et ${maximum}`,
+          );
+        }
+        return String(value);
+      }
+
+      function coordinateValue(values, key, minimum, maximum) {
+        const value = Number(requiredValue(values, key));
+        if (!Number.isFinite(value) || value < minimum || value > maximum) {
+          throw new Error(
+            `${key} doit être compris entre ${minimum} et ${maximum}`,
+          );
+        }
+        return String(value);
+      }
+
+      function navitiaDateTime(value) {
+        const match =
+          /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2}))?$/.exec(
+            requiredValue({ value }, "value"),
+          );
+        if (!match || !Number.isFinite(Date.parse(value))) {
+          throw new Error("Date et heure de départ invalides");
+        }
+        const [, year, month, day, hour, minute, second = "00"] = match;
+        return `${year}${month}${day}T${hour}${minute}${second}`;
+      }
+
+      function buildPrimUrl(operation, values) {
+        const url = new URL(PRIM_ORIGIN);
+        if (operation === "places") {
+          const query = requiredValue(values, "q").normalize("NFKC");
+          if (query.length < 3 || query.length > 200) {
+            throw new Error("La recherche doit contenir de 3 à 200 caractères");
+          }
+          url.pathname = `${PRIM_BASE_PATH}/places`;
+          url.searchParams.set("q", query);
+          url.searchParams.set("count", integerValue(values, "count", 1, 10));
+          return url;
+        }
+        if (operation === "journeys") {
+          const fromLon = coordinateValue(values, "fromLon", -180, 180);
+          const fromLat = coordinateValue(values, "fromLat", -90, 90);
+          const toLon = coordinateValue(values, "toLon", -180, 180);
+          const toLat = coordinateValue(values, "toLat", -90, 90);
+          url.pathname = `${PRIM_BASE_PATH}/journeys`;
+          url.searchParams.set("from", `${fromLon};${fromLat}`);
+          url.searchParams.set("to", `${toLon};${toLat}`);
+          url.searchParams.set(
+            "datetime",
+            navitiaDateTime(requiredValue(values, "datetime")),
+          );
+          url.searchParams.set("datetime_represents", "departure");
+          url.searchParams.set("data_freshness", "base_schedule");
+          url.searchParams.set("count", integerValue(values, "count", 1, 5));
+          if (values.walk === true || values.walk === "true") {
+            url.searchParams.set("direct_path", "only");
+            url.searchParams.set("first_section_mode", "walking");
+            url.searchParams.set("last_section_mode", "walking");
+          }
+          return url;
+        }
+        throw new Error("Opération PRIM inconnue");
+      }
+
+      async function requestPrim({
+        token,
+        operation,
+        values,
+        fetchImpl = fetch,
+        timeoutMs = 15000,
+      }) {
+        const apiKey = String(token ?? "").trim();
+        if (!apiKey || apiKey.length > 500) {
+          throw new Error("Un token PRIM de 1 à 500 caractères est requis");
+        }
+        const url = buildPrimUrl(operation, values);
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), timeoutMs);
+        try {
+          const response = await fetchImpl(url.toString(), {
+            method: "GET",
+            headers: { Accept: "application/json", apikey: apiKey },
+            signal: controller.signal,
+          });
+          const raw = await response.text();
+          const redacted = raw.replaceAll(apiKey, "[redacted]");
+          const headers = {};
+          for (const [name, value] of response.headers) {
+            const lower = name.toLowerCase();
+            if (
+              [
+                "content-type",
+                "cf-ray",
+                "cf-mitigated",
+                "navitia-request-id",
+              ].includes(lower) ||
+              lower.startsWith("x-ratelimit-")
+            ) {
+              headers[lower] = value.slice(0, 200);
+            }
+          }
+          return {
+            ok: response.ok,
+            status: response.status,
+            url: url.toString(),
+            headers,
+            body: redacted.slice(0, MAX_RESPONSE_CHARACTERS),
+            truncated: redacted.length > MAX_RESPONSE_CHARACTERS,
+          };
+        } finally {
+          clearTimeout(timer);
+        }
+      }
+
+      if (typeof document !== "undefined") {
+        const byId = (id) => document.getElementById(id);
+        const form = byId("playground");
+        const tokenInput = byId("token");
+        const operationInput = byId("operation");
+        const submit = byId("submit");
+        const status = byId("status");
+        const requestOutput = byId("request");
+        const responseOutput = byId("response");
+
+        const updatePanels = () => {
+          for (const panel of document.querySelectorAll("[data-panel]")) {
+            panel.hidden = panel.dataset.panel !== operationInput.value;
+          }
+        };
+
+        const formValues = () => {
+          if (operationInput.value === "places") {
+            return {
+              q: byId("query").value,
+              count: byId("place-count").value,
+            };
+          }
+          return {
+            fromLon: byId("from-lon").value,
+            fromLat: byId("from-lat").value,
+            toLon: byId("to-lon").value,
+            toLat: byId("to-lat").value,
+            datetime: byId("datetime").value,
+            count: byId("journey-count").value,
+            walk: byId("walking").checked,
+          };
+        };
+
+        const formatBody = (body) => {
+          try {
+            return JSON.stringify(JSON.parse(body), null, 2);
+          } catch {
+            return body || "Corps de réponse vide.";
+          }
+        };
+
+        const httpGuidance = (result) => {
+          if (result.ok) return `Succès HTTP ${result.status}`;
+          if (result.status === 401) {
+            return `HTTP 401 — token refusé ou authentification invalide`;
+          }
+          if (result.status === 403) {
+            return `HTTP 403 — authentification refusée ou filtrage amont possible`;
+          }
+          if (result.status === 429) return `HTTP 429 — quota PRIM atteint`;
+          return `Échec HTTP ${result.status}`;
+        };
+
+        operationInput.addEventListener("change", updatePanels);
+        byId("clear-token").addEventListener("click", () => {
+          tokenInput.value = "";
+          status.className = "";
+          status.textContent = "Token effacé de la page.";
+          tokenInput.focus();
+        });
+        window.addEventListener("pagehide", () => {
+          tokenInput.value = "";
+        });
+
+        const localDate = new Date(Date.now() + 60 * 60 * 1000);
+        const offset = localDate.getTimezoneOffset() * 60 * 1000;
+        byId("datetime").value = new Date(localDate.getTime() - offset)
+          .toISOString()
+          .slice(0, 16);
+        updatePanels();
+
+        form.addEventListener("submit", async (event) => {
+          event.preventDefault();
+          const token = tokenInput.value;
+          submit.disabled = true;
+          status.className = "";
+          status.textContent = "Appel PRIM en cours…";
+          requestOutput.textContent = "";
+          responseOutput.textContent = "";
+          try {
+            const result = await requestPrim({
+              token,
+              operation: operationInput.value,
+              values: formValues(),
+            });
+            requestOutput.textContent = [
+              `GET ${result.url}`,
+              "En-tête : apikey: [masqué]",
+              "",
+              JSON.stringify(result.headers, null, 2),
+            ].join("\n");
+            const truncation = result.truncated
+              ? `\n\nRéponse tronquée à ${MAX_RESPONSE_CHARACTERS} caractères.`
+              : "";
+            responseOutput.textContent = formatBody(result.body) + truncation;
+            status.textContent = httpGuidance(result);
+            status.className = result.ok ? "success" : "error";
+          } catch (error) {
+            const rawMessage =
+              error instanceof Error ? error.message : "Erreur inconnue";
+            const redactedToken = token.trim();
+            const message = redactedToken
+              ? rawMessage.replaceAll(redactedToken, "[redacted]")
+              : rawMessage;
+            const aborted =
+              error instanceof Error && error.name === "AbortError";
+            const networkFailure = error instanceof TypeError;
+            status.className = "error";
+            status.textContent = aborted
+              ? "Délai de 15 secondes dépassé."
+              : networkFailure
+                ? "Échec réseau ou réponse bloquée par CORS. Vérifiez la console du navigateur et la politique CORS de PRIM."
+                : message;
+            responseOutput.textContent = message;
+          } finally {
+            submit.disabled = false;
+          }
+        });
+      }
+    </script>
+  </body>
+</html>
