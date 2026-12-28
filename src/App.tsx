@@ -29,6 +29,7 @@ import {
 } from "./preferences";
 import type { ViewMode } from "./preferences";
 import { resolvePropertyPermalink } from "./shared/permalink";
+import { DEFAULT_TRAVEL_CONTEXT } from "./shared/travel-context";
 import { emptyResultKind } from "./shared/ux";
 import type {
   Destination,
@@ -44,7 +45,7 @@ import type {
 const DEFAULT_FILTERS: PropertyFilters = {
   candidates_only: true,
   destination_limits: [],
-  travel_context: "default",
+  travel_context: DEFAULT_TRAVEL_CONTEXT,
   sort: "updated_desc",
 };
 

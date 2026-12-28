@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { DEFAULT_TRAVEL_CONTEXT } from "./travel-context";
 import type { BedroomStatus } from "./types";
 
 const optionalText = (max: number) => z.string().max(max).nullable().optional();
@@ -178,7 +179,7 @@ export const propertyFiltersSchema = z
       .max(80)
       .regex(/^[a-zA-Z0-9_-]+$/)
       .optional()
-      .default("default"),
+      .default(DEFAULT_TRAVEL_CONTEXT),
     sort: z
       .enum([
         "updated_desc",

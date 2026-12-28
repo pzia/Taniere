@@ -1,5 +1,11 @@
 # Journal des changements du guide
 
+## docs 1.9.0 — API 1.9.0 — 2026-12-28
+
+- Le contexte nominal `businessday_0800_fr` calcule le prochain jour ouvré français à 08:00 en `Europe/Paris`, hors jours fériés, avec calendrier et règle versionnés. Les contextes historiques ne sont pas réutilisés par le chemin nominal.
+- `recompute_travel_times` et la route REST ne sont déclenchés que sur demande explicite. La lecture d’un bien ou les changements de localisation/destination ne créent plus de tâche et ne consomment pas le quota.
+- La migration additive 0010 conserve `travel_jobs.requested_at`. Une estimation n’est réutilisée que si sa date demandée, son fuseau, son calendrier, sa règle et ses versions moteur/GTFS/OSM correspondent exactement ; les anciennes clés `default` et `weekday_0800` ne valident pas le nouveau contexte.
+
 ## docs 1.8.0 — API 1.8.0 — 2026-12-28
 
 - `detect_listing_photo_urls` et `POST /api/properties/:id/photo-detections` proposent des URL candidates depuis le HTML public d’une annonce, sans modifier le bien ni les photos.

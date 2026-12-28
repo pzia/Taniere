@@ -9,6 +9,9 @@ export interface TravelEstimation {
   provider: "prim" | "ban" | "geoplateforme" | "motis";
   schedule_type: TravelScheduleType;
   requested_at: string;
+  time_zone?: string | null;
+  calendar_version?: string | null;
+  rule_version?: string | null;
   engine_version: string | null;
   gtfs_version: string | null;
   osm_version: string | null;
@@ -321,6 +324,7 @@ export interface TravelJob {
   created_at: string;
   updated_at: string;
   sent_at: string | null;
+  requested_at?: string | null;
 }
 
 export interface GeocodeResult {

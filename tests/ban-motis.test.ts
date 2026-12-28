@@ -152,7 +152,7 @@ describe("adaptateur BAN + Géoplateforme + MOTIS", () => {
       }),
       10,
     );
-    message = (await repository.listTravelJobs()).find(
+    message = (await repository.recomputeTravel("default")).find(
       (job) => job.destination_id === destination.id,
     )!;
   });

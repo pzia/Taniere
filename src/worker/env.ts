@@ -11,6 +11,9 @@ export interface Env {
   CREDENTIALS_KEK?: string;
   PRIM_BASE_URL: string;
   PRIM_WALK_VERIFIED?: string;
+  PRIM_ENGINE_VERSION?: string;
+  PRIM_GTFS_VERSION?: string;
+  PRIM_OSM_VERSION?: string;
   TRAVEL_PROVIDER?: "prim";
   BAN_BASE_URL?: string;
   GEOPF_NAVIGATION_URL?: string;

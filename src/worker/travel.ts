@@ -4,6 +4,11 @@ import type {
   TravelEstimation,
   TravelMode,
 } from "../shared/types";
+import {
+  travelContextMetadata,
+  travelEngineVersions,
+  travelRequestedAt,
+} from "../shared/travel-context";
 import { destinationNameKey } from "../shared/validation";
 import {
   asNullableNumber,
@@ -470,7 +475,19 @@ export class PrimService implements MobilityProvider {
         status: "unavailable",
         error_message: "Version de localisation ou destination obsolète",
       };
-    const requestedAt = new Date();
+    const pinnedRequestedAt = message.requested_at
+      ? new Date(message.requested_at)
+      : null;
+    const contextualRequestedAt = travelRequestedAt(
+      message.context_key,
+      new Date(),
+    );
+    const requestedAt =
+      pinnedRequestedAt && Number.isFinite(pinnedRequestedAt.getTime())
+        ? pinnedRequestedAt
+        : contextualRequestedAt
+          ? new Date(contextualRequestedAt)
+          : new Date();
     const parameters = primJourneyParameters(coordinates, requestedAt, mode);
     try {
       const payload = (await this.fetchPrim("journeys", parameters)) as {
@@ -497,9 +514,8 @@ export class PrimService implements MobilityProvider {
           provider: "prim",
           schedule_type: "base_schedule",
           requested_at: requestedAt.toISOString(),
-          engine_version: null,
-          gtfs_version: null,
-          osm_version: null,
+          ...travelContextMetadata(message.context_key),
+          ...travelEngineVersions(this.env),
           data_valid_from: null,
           data_valid_until: null,
         },
