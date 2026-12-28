@@ -145,7 +145,13 @@ describe("partage ciblé des biens", () => {
       "https://taniere.test",
     );
     expect(withTravel).toContain("Collège");
-    expect(withTravel).toContain("2.11.4");
+    expect(withTravel).toContain("15 min");
+    expect(withTravel).toContain("transports en commun");
+    expect(withTravel).not.toContain("PRIM");
+    expect(withTravel).not.toContain("2.11.4");
+    expect(withTravel).not.toContain("gtfs-fixture");
+    expect(withTravel).not.toContain("contexte");
+    expect(withTravel).not.toContain("null");
 
     const missing = propertyFactory({
       numeric_id: 7,

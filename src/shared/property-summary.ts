@@ -58,22 +58,60 @@ export function travelEstimationSummary(
 ): string | null {
   const estimation = travel.estimation;
   if (!estimation) return null;
-  const schedule =
-    estimation.schedule_type === "theoretical"
-      ? "Estimation théorique basée sur les horaires planifiés"
-      : "Horaires de base PRIM";
+  const summary = [
+    estimation.schedule_type === "theoretical" ? "Estimation théorique" : null,
+    estimation.data_valid_until
+      ? `Validité des horaires jusqu’au ${new Date(estimation.data_valid_until).toLocaleDateString("fr-FR")}`
+      : null,
+  ]
+    .filter((value) => value !== null)
+    .join(" · ");
+  return summary || null;
+}
+
+export function travelEstimationDiagnostic(
+  travel: TravelDestination,
+): string | null {
+  const estimation = travel.estimation;
+  if (!estimation) return null;
   return [
-    schedule,
+    `Fournisseur ${estimation.provider.toUpperCase()}`,
+    estimation.schedule_type,
     `contexte ${new Date(estimation.requested_at).toLocaleString("fr-FR")}`,
     estimation.engine_version ? `moteur ${estimation.engine_version}` : null,
     estimation.gtfs_version ? `GTFS ${estimation.gtfs_version}` : null,
     estimation.osm_version ? `OSM ${estimation.osm_version}` : null,
+    estimation.data_valid_from
+      ? `validité à partir du ${new Date(estimation.data_valid_from).toLocaleDateString("fr-FR")}`
+      : null,
     estimation.data_valid_until
       ? `validité jusqu’au ${new Date(estimation.data_valid_until).toLocaleDateString("fr-FR")}`
       : null,
   ]
     .filter((value) => value !== null)
     .join(" · ");
+}
+
+export function travelErrorSummary(travel: TravelDestination): string | null {
+  if (!travel.error_code && !travel.error) return null;
+  const code = travel.error_code?.toLowerCase() ?? "";
+  if (code.includes("quota")) {
+    return "Calcul temporairement indisponible : quota de calcul atteint.";
+  }
+  if (code.includes("auth")) {
+    return "Calcul indisponible : configuration du service de transport à vérifier.";
+  }
+  if (code.includes("timeout")) {
+    return "Le service de transport a mis trop de temps à répondre.";
+  }
+  if (
+    code.includes("not_found") ||
+    code.includes("no_route") ||
+    code.includes("no-route")
+  ) {
+    return "Aucun trajet correspondant n’a été trouvé.";
+  }
+  return "Le temps de trajet n’a pas pu être actualisé.";
 }
 
 export function travelSummary(travel: TravelDestination): string {

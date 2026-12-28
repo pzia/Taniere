@@ -1,11 +1,15 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
+import { LocationPanel } from "../src/components/LocationPanel";
 import { PropertyCard } from "../src/components/PropertyCard";
 import { PropertyMapSummary } from "../src/components/PropertyMapSummary";
 import { SettingsPanel } from "../src/components/SettingsPanel";
-import { exportProperties } from "../src/shared/export";
-import { travelEstimationSummary } from "../src/shared/property-summary";
+import { exportProperties, shareProperties } from "../src/shared/export";
+import {
+  travelEstimationDiagnostic,
+  travelEstimationSummary,
+} from "../src/shared/property-summary";
 import type { TravelDestination } from "../src/shared/types";
 import { propertyFactory } from "./helpers";
 
@@ -39,18 +43,25 @@ const travel: TravelDestination = {
 };
 
 describe("restitution des estimations théoriques", () => {
-  it("affiche le contexte, les versions et la validité", () => {
+  it("sépare le résumé utilisateur du diagnostic technique complet", () => {
     const summary = travelEstimationSummary(travel);
-    expect(summary).toContain(
-      "Estimation théorique basée sur les horaires planifiés",
-    );
-    expect(summary).toContain("moteur v2.11.4");
-    expect(summary).toContain("GTFS gtfs-54e6d4dd");
-    expect(summary).toContain("OSM osm-8f29d21e");
-    expect(summary).toContain("validité jusqu’au");
+    expect(summary).toContain("Estimation théorique");
+    expect(summary).toContain("Validité des horaires jusqu’au");
+    expect(summary).not.toContain("motis");
+    expect(summary).not.toContain("v2.11.4");
+    expect(summary).not.toContain("contexte");
+
+    const diagnostic = travelEstimationDiagnostic(travel);
+    expect(diagnostic).toContain("Fournisseur MOTIS");
+    expect(diagnostic).toContain("theoretical");
+    expect(diagnostic).toContain("contexte");
+    expect(diagnostic).toContain("moteur v2.11.4");
+    expect(diagnostic).toContain("GTFS gtfs-54e6d4dd");
+    expect(diagnostic).toContain("OSM osm-8f29d21e");
+    expect(diagnostic).toContain("validité jusqu’au");
   });
 
-  it("conserve ces métadonnées dans les cartes, la carte et les exports", () => {
+  it("masque le contexte technique des cartes, de la carte et des exports", () => {
     const property = propertyFactory({
       travel: [travel],
       user_notes: "note privée",
@@ -71,15 +82,69 @@ describe("restitution des estimations théoriques", () => {
       }),
     );
     const exported = exportProperties([property]);
-    for (const output of [card, map, exported]) {
-      expect(output).toContain(
-        "Estimation théorique basée sur les horaires planifiés",
-      );
-      expect(output).toContain("v2.11.4");
-      expect(output).toContain("gtfs-54e6d4dd");
+    const shared = shareProperties([property], "https://taniere.test");
+    for (const output of [card, map, exported, shared]) {
+      expect(output).toContain("30 min");
+      expect(output).toContain("Estimation théorique");
+      expect(output).not.toContain("PRIM");
+      expect(output).not.toContain("motis");
+      expect(output).not.toContain("MOTIS");
+      expect(output).not.toContain("v2.11.4");
+      expect(output).not.toContain("gtfs-54e6d4dd");
+      expect(output).not.toContain("osm-8f29d21e");
+      expect(output).not.toContain("contexte");
+      expect(output).not.toContain("08:30");
       expect(output).not.toContain("note privée");
       expect(output).not.toContain("note agent privée");
     }
+  });
+
+  it("conserve le diagnostic complet dans une section technique repliée", () => {
+    const property = {
+      ...propertyFactory({ travel: [travel] }),
+      locations: [],
+      photos: [],
+      comments: [],
+      listing_observations: [],
+      merge_proposals: [],
+    };
+    const markup = renderToStaticMarkup(
+      createElement(LocationPanel, {
+        property,
+        onChanged: () => undefined,
+      }),
+    );
+    expect(markup).toContain("Diagnostic des temps de trajet");
+    expect(markup).toContain("technical-details");
+    expect(markup).toContain("Fournisseur MOTIS");
+    expect(markup).toContain("moteur v2.11.4");
+    expect(markup).toContain("GTFS gtfs-54e6d4dd");
+    expect(markup).toContain("contexte");
+  });
+
+  it("traduit les erreurs de calcul sans exposer le jargon fournisseur", () => {
+    const property = propertyFactory({
+      travel: [
+        {
+          ...travel,
+          duration_seconds: null,
+          estimation: undefined,
+          error_code: "prim_quota",
+          error: "PRIM quota exceeded",
+        },
+      ],
+    });
+    const markup = renderToStaticMarkup(
+      createElement(PropertyCard, {
+        property,
+        selected: false,
+        onSelect: () => undefined,
+        onOpen: () => undefined,
+      }),
+    );
+    expect(markup).toContain("quota de calcul atteint");
+    expect(markup).not.toContain("prim_quota");
+    expect(markup).not.toContain("PRIM quota");
   });
 
   it("présente la configuration PRIM sans onglet MOTIS", () => {

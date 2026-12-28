@@ -32,10 +32,12 @@ export function formatPropertyBullet(
 function travelLines(property: Property): string[] {
   return property.travel
     .filter((travel) => travel.estimation)
-    .map(
-      (travel) =>
-        `  - ${travel.name || "Destination"} | ${travelSummary(travel)} | ${travelEstimationSummary(travel)}`,
-    );
+    .map((travel) => {
+      const details = [travelSummary(travel), travelEstimationSummary(travel)]
+        .filter((value) => value !== null)
+        .join(" | ");
+      return `  - ${travel.name || "Destination"} | ${details}`;
+    });
 }
 
 function shareLocation(property: Property): string {

@@ -2,6 +2,7 @@ import { useState } from "react";
 import type { FormEvent } from "react";
 import { api, errorMessage } from "../api";
 import { locationPrecisionLabels } from "../shared/labels";
+import { travelEstimationDiagnostic } from "../shared/property-summary";
 import type {
   GeocodeResult,
   LocationPrecision,
@@ -374,6 +375,29 @@ export function LocationPanel({ property, onChanged }: LocationPanelProps) {
           )}
         </div>
       </section>
+
+      {property.travel.length > 0 && (
+        <details className="technical-details">
+          <summary>Diagnostic des temps de trajet</summary>
+          <div className="card-list">
+            {property.travel.map((travel) => (
+              <article className="card compact" key={travel.destination_id}>
+                <strong>{travel.name || "Destination"}</strong>
+                {travelEstimationDiagnostic(travel) ? (
+                  <p className="muted">{travelEstimationDiagnostic(travel)}</p>
+                ) : (
+                  <p className="muted">Aucune estimation associée.</p>
+                )}
+                {(travel.error_code || travel.error) && (
+                  <p className="warning">
+                    {travel.error_code ?? "erreur"} : {travel.error}
+                  </p>
+                )}
+              </article>
+            ))}
+          </div>
+        </details>
+      )}
       {error && (
         <p className="error" role="alert">
           {error}
