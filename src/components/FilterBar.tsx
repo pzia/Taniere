@@ -9,6 +9,7 @@ import {
 } from "../shared/filter-chips";
 import type { NumericFilterKey } from "../shared/filter-chips";
 import { metadataLabel } from "../shared/labels";
+import { DEFAULT_TRAVEL_CONTEXT } from "../shared/travel-context";
 import type {
   Destination,
   MetadataDefinition,
@@ -563,7 +564,11 @@ export function FilterEditor({
                   destination_limits: saved.destination_limits.map((limit) => ({
                     ...limit,
                   })),
-                  travel_context: saved.criteria.travel_context ?? "default",
+                  travel_context:
+                    !saved.criteria.travel_context ||
+                    saved.criteria.travel_context === "default"
+                      ? DEFAULT_TRAVEL_CONTEXT
+                      : saved.criteria.travel_context,
                   sort: saved.criteria.sort ?? "updated_desc",
                 });
             }}

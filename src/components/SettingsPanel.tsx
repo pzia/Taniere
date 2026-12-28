@@ -13,6 +13,7 @@ import {
   metadataTypeLabels,
   travelJobStatusLabels,
 } from "../shared/labels";
+import { DEFAULT_TRAVEL_CONTEXT } from "../shared/travel-context";
 import type { AgentKeyMetadata } from "../worker/auth";
 import { BusinessActionsPanel } from "./BusinessActionsPanel";
 import { StatusBadge } from "./StatusBadge";
@@ -885,7 +886,7 @@ function DefinitionForm({
   );
 }
 
-function TravelSection({
+export function TravelSection({
   jobs,
   onChanged,
 }: {
@@ -900,7 +901,7 @@ function TravelSection({
     try {
       await api("/api/travel-times/recompute", {
         method: "POST",
-        body: { context_key: "default" },
+        body: { context_key: DEFAULT_TRAVEL_CONTEXT },
       });
       await onChanged();
     } catch (caught) {
@@ -917,13 +918,14 @@ function TravelSection({
         disabled={busy}
         onClick={recompute}
       >
-        Recalculer les temps courants
+        Recalculer au prochain jour ouvré à 08:00
       </button>
       <p className="muted">
-        Marche et transport PRIM sont tentés séparément en horaires de base. Le
-        multimodal utilise les paramètres Navitia validés. La marche seule reste
-        désactivée tant que ses paramètres n’ont pas été validés avec de vraies
-        réponses PRIM.
+        Le calcul utilise le prochain lundi au vendredi à 08:00, heure de Paris,
+        hors jours fériés français. Il ne démarre qu’après ce clic et consomme
+        le quota PRIM. Marche et transport sont tentés séparément en horaires de
+        base ; la marche seule reste désactivée tant que ses paramètres ne sont
+        pas validés.
       </p>
       <div className="card-list">
         {jobs.map((job) => (
@@ -938,8 +940,14 @@ function TravelSection({
               <summary>Informations techniques</summary>
               <p>
                 Localisation {job.location_id} · destination{" "}
-                {job.destination_id} · version {job.destination_version} ·
-                contexte {job.context_key} · fournisseur {job.provider_key}
+                {job.destination_id} · version {job.destination_version}
+                <br />
+                Départ demandé :{" "}
+                {job.requested_at
+                  ? new Date(job.requested_at).toLocaleString("fr-FR")
+                  : "non daté"}
+                <br />
+                Contexte {job.context_key} · fournisseur {job.provider_key}
               </p>
             </details>
           </article>

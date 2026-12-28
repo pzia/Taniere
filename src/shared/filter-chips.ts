@@ -1,4 +1,5 @@
 import { metadataLabel } from "./labels";
+import { DEFAULT_TRAVEL_CONTEXT } from "./travel-context";
 import { bedroomStatusLabel } from "./property-summary";
 import type {
   Destination,
@@ -74,7 +75,7 @@ export function defaultPropertyFilters(): PropertyFilters {
   return {
     candidates_only: true,
     destination_limits: [],
-    travel_context: "default",
+    travel_context: DEFAULT_TRAVEL_CONTEXT,
     sort: "updated_desc",
   };
 }
@@ -139,7 +140,10 @@ export function appliedFilterChips(
       label: `${destination?.name ?? "Destination"} : moins de ${limit.max_seconds / 60} min`,
     });
   }
-  if (filters.travel_context && filters.travel_context !== "default")
+  if (
+    filters.travel_context &&
+    filters.travel_context !== DEFAULT_TRAVEL_CONTEXT
+  )
     chips.push({
       id: "travel-context",
       label: `Contexte horaire : ${filters.travel_context}`,
@@ -161,7 +165,8 @@ export function removeFilterChip(
   else if (chipId === "status") delete next.status_code;
   else if (chipId === "bedrooms-status") delete next.bedrooms_status;
   else if (chipId === "sort") next.sort = "updated_desc";
-  else if (chipId === "travel-context") next.travel_context = "default";
+  else if (chipId === "travel-context")
+    next.travel_context = DEFAULT_TRAVEL_CONTEXT;
   else if (chipId.startsWith("metadata:")) {
     const key = chipId.slice("metadata:".length);
     if (next.metadata) {

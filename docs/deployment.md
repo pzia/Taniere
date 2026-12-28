@@ -105,6 +105,12 @@ En cas d’échec du smoke seulement, le Worker revient à la version précéden
 
 La sélection de photo significative est additive et ne crée aucun stockage public. Son affichage utilise l’URL HTTPS explicitement fournie par l’utilisateur, avec `referrerPolicy="no-referrer"` et un repli en cas d’indisponibilité. Après déploiement, recetter sur navigateur réel la photo, son repli, le premier onglet Synthèse, les résumés clavier de la carte et l’absence de déplacement automatique de celle-ci.
 
+### Contexte temporel des trajets
+
+La version API/docs 1.9.0 applique le contexte `businessday_0800_fr` : prochain jour ouvré français à 08:00 en `Europe/Paris`, hors jours fériés, avec calendrier `fr-paris-gregorian-v1` et règle `next-businessday-0800-v1`. La migration additive 0010 conserve la date demandée dans chaque tâche. Seule une action explicite de recalcul crée les tâches ; ouvrir un bien ou modifier une localisation/destination ne consomme plus le quota.
+
+`PRIM_ENGINE_VERSION`, `PRIM_GTFS_VERSION` et `PRIM_OSM_VERSION` peuvent être renseignés dans `wrangler.jsonc` lorsque le fournisseur communique ces versions. Leur valeur vide signifie « non communiqué » et participe à la validation exacte du cache ; ne pas inventer de version. Après déploiement, recetter le recalcul avant et après 08:00, un week-end avec lundi férié et un changement d’heure, puis vérifier dans le diagnostic replié la date, le fuseau, le calendrier et les versions. Vérifier aussi qu’une simple ouverture de fiche ne crée aucune tâche dans `Configuration > Trajets`.
+
 ### Détection des photos d’annonces
 
 La version API/docs 1.8.0 ajoute la détection à la demande des URL de photos dans le HTML public d’une annonce, depuis la fiche du bien ou via MCP. Une blacklist intégrée bloque les destinations locales, privées, de métadonnées et sensibles ; HTTPS, les redirections, les timeouts et les tailles de réponse sont contrôlés. Pour ajouter des domaines à bloquer, renseigner `LISTING_PHOTO_BLOCKED_DOMAINS` dans `wrangler.jsonc` avec une liste séparée par des virgules, puis committer et déployer : `wrangler.local.jsonc` est régénéré depuis ce fichier. Une valeur vide conserve la blacklist intégrée ; il n’existe pas de whitelist.

@@ -199,7 +199,7 @@ describe("fraîcheur des listes et des caches", () => {
     await putTravel(location, destination, "walk", 1200);
     await putTravel(location, destination, "transit", 1800);
 
-    expect(await repository.recomputeTravel()).toEqual([]);
+    expect(await repository.recomputeTravel("default")).toEqual([]);
     const valid = await repository.listProperties(travelFilters(destination));
     expect(valid).toHaveLength(1);
     expect(valid[0]!.travel[0]).toMatchObject({
@@ -216,7 +216,8 @@ describe("fraîcheur des listes et des caches", () => {
     expect(
       await repository.listProperties(travelFilters(destination)),
     ).toHaveLength(0);
-    const jobs = await repository.listTravelJobs();
+    expect(await repository.listTravelJobs()).toHaveLength(0);
+    const jobs = await repository.recomputeTravel("default");
     expect(jobs).toHaveLength(1);
     expect(jobs[0]).toMatchObject({
       location_id: location.id,
@@ -226,6 +227,7 @@ describe("fraîcheur des listes et des caches", () => {
       status: "pending",
     });
 
+    await repository.recomputeTravel("default");
     await repository.listProperties(travelFilters(destination));
     expect(await repository.listTravelJobs()).toHaveLength(1);
   });
@@ -320,7 +322,7 @@ describe("fraîcheur des listes et des caches", () => {
     expect(
       await motisRepository.listProperties(travelFilters(destination)),
     ).toHaveLength(0);
-    const jobs = await motisRepository.listTravelJobs();
+    const jobs = await motisRepository.recomputeTravel("default");
     expect(jobs).toHaveLength(1);
     expect(jobs[0]!.provider_key).toBe("ban-motis:v2");
     expect(

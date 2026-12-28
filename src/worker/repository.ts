@@ -1,5 +1,12 @@
 import type { z } from "zod";
 import { filterProperties, evaluateTravel } from "../shared/filters";
+import {
+  DEFAULT_TRAVEL_CONTEXT,
+  EMPTY_TRAVEL_ENGINE_VERSIONS,
+  estimationMatchesTravelContext,
+  travelRequestedAt,
+} from "../shared/travel-context";
+import type { TravelEngineVersions } from "../shared/travel-context";
 import type {
   Author,
   AvailabilityStatus,
@@ -126,6 +133,7 @@ export class Repository {
     private readonly db: D1Database,
     private readonly queue?: Queue<TravelQueueMessage>,
     private readonly providerKey = "prim:base_schedule",
+    private readonly versions: Readonly<TravelEngineVersions> = EMPTY_TRAVEL_ENGINE_VERSIONS,
   ) {}
 
   private mapLocation(row: Row, prefix = ""): PropertyLocation {
@@ -424,7 +432,22 @@ export class Repository {
       this.mapPropertyUrl(row),
     );
     const travelGroups = new Map<string, Row[]>();
+    const hydrationTime = new Date();
     for (const row of aggregateResult.results ?? []) {
+      const estimation = parseJson<TravelEstimation | undefined>(
+        row.estimation_json,
+        undefined,
+      );
+      if (
+        !estimationMatchesTravelContext(
+          estimation,
+          asString(row.context_key),
+          this.versions,
+          hydrationTime,
+        )
+      ) {
+        continue;
+      }
       const key = JSON.stringify([
         row.destination_id,
         row.destination_version,
@@ -511,8 +534,6 @@ export class Repository {
 
   async getProperty(id: string): Promise<PropertyDetail> {
     const property = this.mapProperty(await this.propertyRow(id));
-    if (property.location)
-      await this.refreshExpiredTravel("default", property.location.id);
     const hydrated = (await this.hydrateProperty(
       property,
       true,
@@ -526,7 +547,6 @@ export class Repository {
   }
 
   async listProperties(filters: PropertyFilters): Promise<Property[]> {
-    await this.refreshExpiredTravel(filters.travel_context ?? "default");
     const destinations = await this.listDestinations();
     this.validateFilterDestinations(filters, destinations);
     await this.validateMetadataFilters(filters);
@@ -1557,13 +1577,6 @@ export class Repository {
       )
       .run();
     await bumpDataVersion(this.db).run();
-    if (
-      destination.active &&
-      destination.latitude !== null &&
-      destination.longitude !== null
-    ) {
-      await this.enqueueAllForDestination(destination.id);
-    }
     return destination;
   }
 
@@ -1620,12 +1633,6 @@ export class Repository {
         id,
       ]),
     );
-    if (
-      updated.active &&
-      updated.latitude !== null &&
-      updated.longitude !== null
-    )
-      await this.enqueueAllForDestination(id);
     return updated;
   }
 
@@ -2106,7 +2113,7 @@ export class Repository {
     author: Author,
   ): Promise<PropertyDetail> {
     const id = crypto.randomUUID();
-    const { statements, status } = await this.locationStatements(
+    const { statements } = await this.locationStatements(
       propertyId,
       input,
       author,
@@ -2116,7 +2123,6 @@ export class Repository {
     const results = await this.db.batch(statements);
     if (results[results.length - 1]?.meta.changes !== 1)
       throw new ConflictError("La version du bien a changé");
-    if (status === "current") await this.enqueueForLocation(id);
     return this.getProperty(propertyId);
   }
 
@@ -2283,7 +2289,6 @@ export class Repository {
       results[results.length - 1]?.meta.changes !== 1
     )
       throw new ConflictError("La proposition ou la version du bien a changé");
-    if (input.action === "accept") await this.enqueueForLocation(locationId);
     return this.getProperty(propertyId);
   }
 
@@ -2305,6 +2310,7 @@ export class Repository {
       .bind(locationId)
       .first<Row>();
     if (!location) return null;
+    const requestedAt = travelRequestedAt(contextKey, new Date());
     const existing = await this.db
       .prepare(
         `SELECT * FROM travel_jobs WHERE location_id = ? AND destination_id = ?
@@ -2320,7 +2326,15 @@ export class Repository {
         this.providerKey,
       )
       .first<Row>();
-    if (existing) return this.mapTravelJob(existing);
+    if (existing) {
+      const job = this.mapTravelJob(existing);
+      if (
+        contextKey !== DEFAULT_TRAVEL_CONTEXT ||
+        job.requested_at === requestedAt
+      ) {
+        return job;
+      }
+    }
     const validModes = await this.getValidTravelModes(
       locationId,
       destination.id,
@@ -2341,12 +2355,13 @@ export class Repository {
       created_at: now(),
       updated_at: now(),
       sent_at: null,
+      requested_at: requestedAt,
     };
     await this.db
       .prepare(
         `INSERT INTO travel_jobs
-      (id, location_id, destination_id, destination_version, context_key, provider_key, status, attempts, created_at, updated_at)
-      VALUES (?, ?, ?, ?, ?, ?, 'pending', 0, ?, ?)`,
+      (id, location_id, destination_id, destination_version, context_key, provider_key, status, attempts, created_at, updated_at, requested_at)
+      VALUES (?, ?, ?, ?, ?, ?, 'pending', 0, ?, ?, ?)`,
       )
       .bind(
         job.id,
@@ -2357,6 +2372,7 @@ export class Repository {
         this.providerKey,
         job.created_at,
         job.updated_at,
+        requestedAt,
       )
       .run();
     await this.sendTravelJob(job);
@@ -2375,7 +2391,7 @@ export class Repository {
   ): Promise<Set<TravelMode>> {
     const rows = await this.db
       .prepare(
-        `SELECT mode FROM travel_estimations
+        `SELECT mode, estimation_json FROM travel_estimations
       WHERE location_id = ? AND destination_id = ? AND destination_version = ?
         AND context_key = ? AND provider_key = ? AND status = 'ok'
         AND duration_seconds IS NOT NULL AND expires_at > ?`,
@@ -2389,8 +2405,22 @@ export class Repository {
         now(),
       )
       .all<Row>();
+    const at = new Date();
     return new Set(
-      (rows.results ?? []).map((row) => asString(row.mode) as TravelMode),
+      (rows.results ?? []).flatMap((row) => {
+        const estimation = parseJson<TravelEstimation | undefined>(
+          row.estimation_json,
+          undefined,
+        );
+        return estimationMatchesTravelContext(
+          estimation,
+          contextKey,
+          this.versions,
+          at,
+        )
+          ? [asString(row.mode) as TravelMode]
+          : [];
+      }),
     );
   }
 
@@ -2416,6 +2446,21 @@ export class Repository {
       )
       .first<Row>();
     if (!row) return null;
+    const estimation = parseJson<TravelEstimation | undefined>(
+      row.estimation_json,
+      undefined,
+    );
+    if (
+      !estimationMatchesTravelContext(
+        estimation,
+        message.context_key,
+        this.versions,
+        new Date(),
+        message.requested_at,
+      )
+    ) {
+      return null;
+    }
     return {
       mode,
       status: "ok",
@@ -2424,10 +2469,7 @@ export class Repository {
       departure_at: asNullableString(row.departure_at),
       arrival_at: asNullableString(row.arrival_at),
       error_message: null,
-      estimation: parseJson<TravelEstimation | undefined>(
-        row.estimation_json,
-        undefined,
-      ),
+      estimation,
     };
   }
 
@@ -2451,69 +2493,9 @@ export class Repository {
     }
   }
 
-  async enqueueForLocation(
-    locationId: string,
-    contextKey = "default",
-  ): Promise<void> {
-    const destinations = await this.listDestinations();
-    for (const destination of destinations)
-      await this.enqueuePair(locationId, destination, contextKey);
-  }
-
-  async enqueueAllForDestination(
-    destinationId: string,
-    contextKey = "default",
-  ): Promise<void> {
-    const destination = (await this.listDestinations()).find(
-      (candidate) => candidate.id === destinationId,
-    );
-    if (!destination) return;
-    const locations = await this.db
-      .prepare("SELECT id FROM property_locations WHERE status = 'current'")
-      .all<Row>();
-    for (const row of locations.results ?? [])
-      await this.enqueuePair(asString(row.id), destination, contextKey);
-  }
-
-  async refreshExpiredTravel(
-    contextKey = "default",
-    locationId?: string,
-  ): Promise<void> {
-    const destinations = await this.listDestinations();
-    const rows = await this.db
-      .prepare(
-        `SELECT DISTINCT tt.location_id, tt.destination_id, tt.destination_version, tt.context_key
-      FROM travel_estimations tt
-      JOIN property_locations l ON l.id = tt.location_id AND l.status = 'current'
-      JOIN destinations d ON d.id = tt.destination_id
-        AND d.version = tt.destination_version AND d.active = 1
-      WHERE tt.context_key = ? AND (tt.expires_at <= ? OR tt.provider_key <> ?)
-        AND (? IS NULL OR tt.location_id = ?)`,
-      )
-      .bind(
-        contextKey,
-        now(),
-        this.providerKey,
-        locationId ?? null,
-        locationId ?? null,
-      )
-      .all<Row>();
-    for (const row of rows.results ?? []) {
-      const destination = destinations.find(
-        (candidate) =>
-          candidate.id === asString(row.destination_id) &&
-          candidate.version === asNumber(row.destination_version),
-      );
-      if (destination)
-        await this.enqueuePair(
-          asString(row.location_id),
-          destination,
-          asString(row.context_key),
-        );
-    }
-  }
-
-  async recomputeTravel(contextKey = "default"): Promise<TravelJob[]> {
+  async recomputeTravel(
+    contextKey = DEFAULT_TRAVEL_CONTEXT,
+  ): Promise<TravelJob[]> {
     const locations = await this.db
       .prepare("SELECT id FROM property_locations WHERE status = 'current'")
       .all<Row>();
@@ -2568,6 +2550,7 @@ export class Repository {
       created_at: asString(row.created_at),
       updated_at: asString(row.updated_at),
       sent_at: asNullableString(row.sent_at),
+      requested_at: asNullableString(row.requested_at),
     };
   }
 
@@ -2688,14 +2671,31 @@ export class Repository {
       )
       .all<Row>();
     const latest = new Map<TravelMode, Row>();
+    const at = new Date();
+    const timestamp = at.toISOString();
     for (const row of rows.results ?? []) {
+      const estimation = parseJson<TravelEstimation | undefined>(
+        row.estimation_json,
+        undefined,
+      );
+      if (
+        !estimationMatchesTravelContext(
+          estimation,
+          message.context_key,
+          this.versions,
+          at,
+          message.requested_at,
+        )
+      ) {
+        continue;
+      }
       const mode = asString(row.mode) as TravelMode;
       if (!latest.has(mode)) latest.set(mode, row);
     }
     const valid = [...latest.values()].filter(
       (row) =>
         row.status === "ok" &&
-        asString(row.expires_at) > now() &&
+        asString(row.expires_at) > timestamp &&
         asNullableNumber(row.duration_seconds) !== null,
     );
     valid.sort(

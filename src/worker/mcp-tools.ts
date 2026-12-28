@@ -1,3 +1,5 @@
+import { DEFAULT_TRAVEL_CONTEXT } from "../shared/travel-context";
+
 export interface McpToolDefinition {
   name: string;
   description: string;
@@ -222,7 +224,7 @@ export const MCP_TOOL_DEFINITIONS: McpToolDefinition[] = [
             travel_context: {
               type: "string",
               pattern: "^[a-zA-Z0-9_-]+$",
-              default: "default",
+              default: DEFAULT_TRAVEL_CONTEXT,
             },
             sort: {
               type: "string",
@@ -263,7 +265,7 @@ export const MCP_TOOL_DEFINITIONS: McpToolDefinition[] = [
   },
   {
     name: "recompute_travel_times",
-    description: `${write("locations")} À appeler uniquement après une demande utilisateur explicite. Crée les tâches de recalcul pour les localisations courantes et destinations actives, puis retourne les tâches. Les estimations valides non expirées sont réutilisées et les tâches déjà actives ne sont pas dupliquées.`,
+    description: `${write("locations")} À appeler uniquement après une demande utilisateur explicite. Crée les tâches de recalcul pour les localisations courantes et destinations actives, puis retourne les tâches. Par défaut, le départ est le prochain jour ouvré français à 08:00 Europe/Paris, hors jours fériés, avec calendrier versionné. Seules les estimations du même contexte temporel et des mêmes versions sont réutilisées ; les tâches actives ne sont pas dupliquées.`,
     inputSchema: {
       type: "object",
       properties: {
@@ -271,7 +273,7 @@ export const MCP_TOOL_DEFINITIONS: McpToolDefinition[] = [
           type: "string",
           pattern: "^[a-zA-Z0-9_-]+$",
           maxLength: 80,
-          default: "default",
+          default: DEFAULT_TRAVEL_CONTEXT,
         },
       },
       additionalProperties: false,

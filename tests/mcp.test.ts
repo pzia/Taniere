@@ -105,8 +105,8 @@ describe("contrat MCP", () => {
       });
       expect(document.body.result?.structuredContent).toMatchObject({
         topic,
-        docs_version: "1.8.0",
-        api_version: "1.8.0",
+        docs_version: "1.9.0",
+        api_version: "1.9.0",
       });
     }
   });
@@ -226,14 +226,14 @@ describe("contrat MCP", () => {
     });
     expect(recomputed.body.result?.isError).toBe(false);
     expect(recomputed.body.result?.structuredContent).toMatchObject({
-      docs_version: "1.8.0",
+      docs_version: "1.9.0",
     });
     const jobs = recomputed.body.result?.structuredContent?.jobs as TravelJob[];
     expect(jobs).toHaveLength(1);
     expect(jobs[0]).toMatchObject({
       location_id: withLocation.location!.id,
       destination_id: destination.id,
-      context_key: "default",
+      context_key: "businessday_0800_fr",
       provider_key: "prim:base_schedule",
       status: "pending",
     });
@@ -256,7 +256,7 @@ describe("contrat MCP", () => {
       ?.jobs as TravelJob[];
     expect(eveningJobs).toHaveLength(2);
     expect(eveningJobs.map((job) => job.context_key).sort()).toEqual([
-      "default",
+      "businessday_0800_fr",
       "soir",
     ]);
 
@@ -267,7 +267,7 @@ describe("contrat MCP", () => {
     expect(invalid.body.result?.isError).toBe(true);
     expect(invalid.body.result?.structuredContent).toMatchObject({
       error: { code: "validation_error" },
-      docs_version: "1.8.0",
+      docs_version: "1.9.0",
     });
     expect(await repository.listTravelJobs()).toHaveLength(2);
   });

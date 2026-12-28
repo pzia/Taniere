@@ -8,6 +8,7 @@ import {
   businessActionReviewSchema,
   businessActionUpdateSchema,
 } from "../shared/business-actions";
+import { DEFAULT_TRAVEL_CONTEXT } from "../shared/travel-context";
 import type { PropertyFilters } from "../shared/types";
 import {
   commentInputSchema,
@@ -637,7 +638,7 @@ export async function handleApi(
             .regex(/^[a-zA-Z0-9_-]+$/)
             .max(80)
             .optional()
-            .default("default"),
+            .default(DEFAULT_TRAVEL_CONTEXT),
         })
         .strict(),
     );

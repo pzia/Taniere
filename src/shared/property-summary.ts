@@ -78,9 +78,14 @@ export function travelEstimationDiagnostic(
     `Fournisseur ${estimation.provider.toUpperCase()}`,
     estimation.schedule_type,
     `contexte ${new Date(estimation.requested_at).toLocaleString("fr-FR")}`,
-    estimation.engine_version ? `moteur ${estimation.engine_version}` : null,
-    estimation.gtfs_version ? `GTFS ${estimation.gtfs_version}` : null,
-    estimation.osm_version ? `OSM ${estimation.osm_version}` : null,
+    estimation.time_zone ? `fuseau ${estimation.time_zone}` : null,
+    estimation.calendar_version
+      ? `calendrier ${estimation.calendar_version}`
+      : null,
+    estimation.rule_version ? `règle ${estimation.rule_version}` : null,
+    `moteur ${estimation.engine_version ?? "non communiqué"}`,
+    `GTFS ${estimation.gtfs_version ?? "non communiqué"}`,
+    `OSM ${estimation.osm_version ?? "non communiqué"}`,
     estimation.data_valid_from
       ? `validité à partir du ${new Date(estimation.data_valid_from).toLocaleDateString("fr-FR")}`
       : null,

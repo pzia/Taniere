@@ -2,7 +2,7 @@
 
 Application web mono-utilisateur, adaptive et installable pour rechercher des biens immobiliers à Paris, les comparer et suivre leurs temps de trajet. React/TypeScript/Vite/Leaflet côté client ; Worker Cloudflare, D1, Queues et Durable Object côté serveur ; serveur MCP Streamable HTTP pour Vibe.
 
-La [spécification initiale](docs/specifications/recherche-immobiliere-paris.md) est conservée comme archive historique 0.7. Le contrat applicable est API/docs 1.8.0 : l’[addendum du 28 décembre 2026](docs/specifications/addendum-2026-12-28.md) consolide les chambres incertaines, les valeurs sourcées, le salon, les doublons, le compte initial, la mobilité PRIM Navitia et le déploiement local ; il prévaut en cas de contradiction. La [procédure de déploiement](docs/deployment.md) décrit les commandes à exécuter depuis le poste utilisateur.
+La [spécification initiale](docs/specifications/recherche-immobiliere-paris.md) est conservée comme archive historique 0.7. Le contrat applicable est API/docs 1.9.0 : l’[addendum du 28 décembre 2026](docs/specifications/addendum-2026-12-28.md) consolide les chambres incertaines, les valeurs sourcées, le salon, les doublons, le compte initial, la mobilité PRIM Navitia et le déploiement local ; il prévaut en cas de contradiction. La [procédure de déploiement](docs/deployment.md) décrit les commandes à exécuter depuis le poste utilisateur.
 
 ## Fonctionnalités
 
@@ -23,7 +23,7 @@ La [spécification initiale](docs/specifications/recherche-immobiliere-paris.md)
 - Création, modification et activation de définitions d’actions via propositions MCP relues dans l’UI, avec conflits de version, audit avant/après et exécuteur allowlisté non modifiable par l’agent.
 - Recalcul des temps de trajet via `recompute_travel_times` dans le MCP, après approbation explicite et sans dupliquer les tâches actives ni les estimations valides.
 - Création atomique du compte à la première connexion, sessions PBKDF2/CSRF et secrets MCP hashés avec rotation.
-- PRIM est le fournisseur unique : géocodage et trajets via `/marketplace/v2/navitia`, en horaires `base_schedule`, avec token chiffré et cache partitionné. BAN/MOTIS est conservé uniquement comme adaptateur historique inactif.
+- PRIM est le fournisseur unique : géocodage et trajets via `/marketplace/v2/navitia`, en horaires `base_schedule`, avec token chiffré et cache partitionné. Les trajets visent le prochain jour ouvré français à 08:00, hors jours fériés, et ne sont recalculés que sur demande explicite. BAN/MOTIS est conservé uniquement comme adaptateur historique inactif.
 - PWA avec service worker limité au socle statique ; `/api/*` et `/mcp` restent réseau uniquement.
 - Partage natif et copie ciblés avec description, localisation, permalien `/?bien=<numeric_id>` et annonces ; export standard `biens.txt` conservé séparément.
 

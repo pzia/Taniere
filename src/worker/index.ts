@@ -5,6 +5,7 @@ import { handleMcp } from "./mcp";
 import { RateLimiter } from "./rate-limiter";
 import { Repository } from "./repository";
 import { mobilityProviderKey } from "./mobility";
+import { travelEngineVersions } from "../shared/travel-context";
 import { consumeTravelMessage } from "./travel-consumer";
 import type { TravelQueueMessage } from "./travel";
 
@@ -16,6 +17,7 @@ export default {
       env.DB,
       env.TRAVEL_QUEUE,
       mobilityProviderKey(env),
+      travelEngineVersions(env),
     );
     let response: Response;
     try {
@@ -41,6 +43,7 @@ export default {
       env.DB,
       env.TRAVEL_QUEUE,
       mobilityProviderKey(env),
+      travelEngineVersions(env),
     );
     for (const message of batch.messages) {
       try {
@@ -61,6 +64,7 @@ export default {
       env.DB,
       env.TRAVEL_QUEUE,
       mobilityProviderKey(env),
+      travelEngineVersions(env),
     ).reconcileTravelJobs();
   },
 };

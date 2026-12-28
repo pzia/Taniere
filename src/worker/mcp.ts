@@ -7,6 +7,7 @@ import {
   businessActionProposalFilterSchema,
   businessActionProposalSchema,
 } from "../shared/business-actions";
+import { DEFAULT_TRAVEL_CONTEXT } from "../shared/travel-context";
 import { AddressEnrichmentService } from "./address-enrichment";
 import { AGENT_DOCS, AGENT_DOCS_UPDATED_AT } from "./generated/agent-docs";
 import type { AgentDocTopic } from "./generated/agent-docs";
@@ -155,7 +156,7 @@ async function callTool(
       const properties = await repository.listProperties({
         candidates_only,
         destination_limits: [],
-        travel_context: "default",
+        travel_context: DEFAULT_TRAVEL_CONTEXT,
         sort: "updated_desc",
       });
       return withDocs({ properties }, env);
@@ -200,7 +201,7 @@ async function callTool(
               .regex(/^[a-zA-Z0-9_-]+$/)
               .max(80)
               .optional()
-              .default("default"),
+              .default(DEFAULT_TRAVEL_CONTEXT),
           })
           .strict(),
       );

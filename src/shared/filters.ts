@@ -1,3 +1,4 @@
+import { DEFAULT_TRAVEL_CONTEXT } from "./travel-context";
 import type { Destination, Property, PropertyFilters } from "./types";
 
 function inRange(
@@ -18,7 +19,7 @@ export function evaluateTravel(
   destinations: Destination[],
 ): Property {
   const limits = filters.destination_limits ?? [];
-  const context = filters.travel_context ?? "default";
+  const context = filters.travel_context ?? DEFAULT_TRAVEL_CONTEXT;
   const travel = destinations.map((destination) => {
     const limit = limits.find(
       (candidate) => candidate.destination_id === destination.id,
