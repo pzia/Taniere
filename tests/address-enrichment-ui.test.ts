@@ -32,6 +32,7 @@ const photo: PropertyPhoto = {
   url: "https://images.test/facade.jpg",
   position: 0,
   caption: "Façade de la fixture",
+  is_significant: false,
   created_at: "2026-01-01T00:00:00.000Z",
 };
 

@@ -49,25 +49,4 @@ export function trappedFocusIndex(
   return null;
 }
 
-function channelLuminance(channel: number): number {
-  const value = channel / 255;
-  return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
-}
-
-function luminance(hex: string): number {
-  const value = hex.replace("#", "");
-  const red = Number.parseInt(value.slice(0, 2), 16);
-  const green = Number.parseInt(value.slice(2, 4), 16);
-  const blue = Number.parseInt(value.slice(4, 6), 16);
-  return (
-    0.2126 * channelLuminance(red) +
-    0.7152 * channelLuminance(green) +
-    0.0722 * channelLuminance(blue)
-  );
-}
-
-export function contrastRatio(first: string, second: string): number {
-  const light = Math.max(luminance(first), luminance(second));
-  const dark = Math.min(luminance(first), luminance(second));
-  return (light + 0.05) / (dark + 0.05);
-}
+export { contrastRatio } from "./colors";

@@ -49,6 +49,7 @@ import type {
   metadataDefinitionSchema,
   metadataValueSchema,
   photoCreateSchema,
+  photoSelectionSchema,
   propertyCreateSchema,
   propertyUpdateSchema,
   savedFilterInputSchema,
@@ -96,6 +97,7 @@ type UrlVerificationInput = z.infer<typeof urlVerificationSchema>;
 type MergeProposalInput = z.infer<typeof mergeProposalInputSchema>;
 type MergeProposalReviewInput = z.infer<typeof mergeProposalReviewSchema>;
 type PhotoCreateInput = z.infer<typeof photoCreateSchema>;
+type PhotoSelectionInput = z.infer<typeof photoSelectionSchema>;
 
 const PROPERTY_COLUMNS = `
   p.*, s.label AS status_label, s.color AS status_color, s.is_candidate,
@@ -167,6 +169,7 @@ export class Repository {
       url: asString(row.url),
       position: asNumber(row.position),
       caption: asNullableString(row.caption),
+      is_significant: asBoolean(row.is_significant),
       created_at: asString(row.created_at),
     };
   }
@@ -220,6 +223,7 @@ export class Repository {
       created_at: asString(row.created_at),
       updated_at: asString(row.updated_at),
       location,
+      cover_photo: null,
       metadata: [],
       urls: [],
       travel: [],
@@ -280,6 +284,7 @@ export class Repository {
     details = false,
   ): Promise<Property | PropertyDetail> {
     const [
+      coverResult,
       metadataResult,
       urlsResult,
       aggregateResult,
@@ -290,6 +295,14 @@ export class Repository {
       observationsResult,
       mergesResult,
     ] = await Promise.all([
+      this.db
+        .prepare(
+          `SELECT p.*, 1 AS is_significant FROM property_photo_selection selection
+          JOIN property_photos p ON p.id = selection.photo_id
+          WHERE selection.property_id = ?`,
+        )
+        .bind(property.id)
+        .first<Row>(),
       this.db
         .prepare(
           `SELECT pm.definition_key, pm.value_json, pm.source, pm.confidence, pm.updated_at,
@@ -308,7 +321,8 @@ export class Repository {
       property.location
         ? this.db
             .prepare(
-              `SELECT * FROM travel_times
+              `SELECT travel_times.*, destinations.name AS destination_name FROM travel_times
+            JOIN destinations ON destinations.id = travel_times.destination_id
             WHERE location_id = ? AND status = 'ok' AND expires_at > ?
             ORDER BY fetched_at DESC`,
             )
@@ -337,7 +351,11 @@ export class Repository {
       details
         ? this.db
             .prepare(
-              "SELECT * FROM property_photos WHERE property_id = ? ORDER BY position, created_at",
+              `SELECT p.*, CASE WHEN selection.photo_id IS NOT NULL THEN 1 ELSE 0 END AS is_significant
+              FROM property_photos p
+              LEFT JOIN property_photo_selection selection
+                ON selection.property_id = p.property_id AND selection.photo_id = p.id
+              WHERE p.property_id = ? ORDER BY p.position, p.created_at`,
             )
             .bind(property.id)
             .all<Row>()
@@ -384,6 +402,9 @@ export class Repository {
     });
     if (property.location) property.location = withEvidence(property.location);
 
+    property.cover_photo = coverResult
+      ? this.mapPropertyPhoto(coverResult)
+      : null;
     property.metadata = (metadataResult.results ?? []).map(
       (row): PropertyMetadata => ({
         definition_key: asString(row.definition_key),
@@ -422,7 +443,7 @@ export class Repository {
       return {
         context_key: asString(first.context_key),
         destination_id: asString(first.destination_id),
-        name: "",
+        name: asString(first.destination_name),
         destination_version: asNumber(first.destination_version),
         active: true,
         included: false,
@@ -1805,6 +1826,58 @@ export class Repository {
     } catch (error) {
       if (error instanceof ConflictError) throw error;
       throw new ConflictError("Cette photo est déjà associée");
+    }
+    return this.getProperty(propertyId);
+  }
+
+  async selectPhoto(
+    propertyId: string,
+    input: PhotoSelectionInput,
+  ): Promise<PropertyDetail> {
+    const existing = await this.getProperty(propertyId);
+    if (existing.version !== input.version) {
+      throw new ConflictError("La version du bien a changé", {
+        expected_version: input.version,
+        actual_version: existing.version,
+      });
+    }
+    const photo = await this.db
+      .prepare(
+        "SELECT id FROM property_photos WHERE id = ? AND property_id = ?",
+      )
+      .bind(input.photo_id, propertyId)
+      .first<Row>();
+    if (!photo) {
+      throw new ValidationError("La photo n’appartient pas à ce bien", {
+        photo_id: input.photo_id,
+      });
+    }
+    if (existing.cover_photo?.id === input.photo_id) return existing;
+    const timestamp = now();
+    const results = await this.db.batch([
+      this.db
+        .prepare(
+          `INSERT INTO property_photo_selection (property_id, photo_id, selected_at)
+          SELECT ?, ?, ? WHERE EXISTS (
+            SELECT 1 FROM properties WHERE id = ? AND version = ?
+          )
+          ON CONFLICT(property_id) DO UPDATE SET
+            photo_id = excluded.photo_id,
+            selected_at = excluded.selected_at`,
+        )
+        .bind(propertyId, input.photo_id, timestamp, propertyId, input.version),
+      bumpDataVersion(this.db, { id: propertyId, version: input.version }),
+      this.db
+        .prepare(
+          "UPDATE properties SET version = version + 1, updated_at = ? WHERE id = ? AND version = ?",
+        )
+        .bind(timestamp, propertyId, input.version),
+    ]);
+    if (results[results.length - 1]?.meta.changes !== 1) {
+      throw new ConflictError("La version du bien a changé", {
+        expected_version: input.version,
+        actual_version: existing.version,
+      });
     }
     return this.getProperty(propertyId);
   }

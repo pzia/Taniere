@@ -1,8 +1,15 @@
 import { useCallback, useEffect, useId, useState } from "react";
 import type { FormEvent } from "react";
 import { api, errorMessage } from "../api";
+import {
+  ACCESSIBLE_TEXT_CONTRAST,
+  accessibleStatusColor,
+  contrastRatio,
+  normalizeColor,
+} from "../shared/colors";
 import type { AgentKeyMetadata } from "../worker/auth";
 import { BusinessActionsPanel } from "./BusinessActionsPanel";
+import { StatusBadge } from "./StatusBadge";
 import { Tabs, tabId, tabPanelId } from "./Tabs";
 import type { TabItem } from "./Tabs";
 import type {
@@ -309,19 +316,26 @@ function StatusesSection({
 }) {
   return (
     <div className="stack-form">
-      <StatusForm onChanged={onChanged} />
+      <StatusForm statuses={statuses} onChanged={onChanged} />
       {statuses.map((status) => (
-        <StatusForm key={status.code} status={status} onChanged={onChanged} />
+        <StatusForm
+          key={status.code}
+          statuses={statuses}
+          status={status}
+          onChanged={onChanged}
+        />
       ))}
     </div>
   );
 }
 
-function StatusForm({
+export function StatusForm({
   status,
+  statuses,
   onChanged,
 }: {
   status?: Status;
+  statuses: Status[];
   onChanged: () => void | Promise<void>;
 }) {
   const [form, setForm] = useState({
@@ -334,6 +348,16 @@ function StatusForm({
   });
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const normalizedColor = normalizeColor(form.color);
+  const duplicates = statuses.filter(
+    (item) =>
+      item.active &&
+      item.code !== status?.code &&
+      normalizeColor(item.color) === normalizedColor,
+  );
+  const contrast = contrastRatio(form.color, "#ffffff");
+  const accessibleColor = accessibleStatusColor(form.color);
+  const insufficientContrast = contrast < ACCESSIBLE_TEXT_CONTRAST;
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     setBusy(true);
@@ -421,6 +445,39 @@ function StatusForm({
           Actif pour les nouveaux biens
         </label>
       </div>
+      <div className="status-preview" aria-live="polite">
+        <strong>Aperçu accessible</strong>
+        <StatusBadge
+          label={form.label || "Libellé du statut"}
+          color={form.color}
+        />
+        <span style={{ color: accessibleColor }}>
+          Titre du bien avec ce statut
+        </span>
+      </div>
+      {duplicates.length > 0 && (
+        <p className="warning" role="status">
+          Couleur dupliquée avec :{" "}
+          {duplicates.map((item) => item.label).join(", ")}. Choisissez une
+          teinte distincte pour les statuts actifs.
+        </p>
+      )}
+      {insufficientContrast && (
+        <div className="warning" role="status">
+          <p>
+            Contraste du titre : {contrast.toFixed(2)}:1, insuffisant sur fond
+            blanc. Minimum recommandé : {ACCESSIBLE_TEXT_CONTRAST}:1.
+          </p>
+          <button
+            type="button"
+            onClick={() =>
+              setForm((state) => ({ ...state, color: accessibleColor }))
+            }
+          >
+            Utiliser la variante accessible {accessibleColor}
+          </button>
+        </div>
+      )}
       <button type="submit" className="primary" disabled={busy}>
         {status ? "Enregistrer le statut" : "Créer le statut"}
       </button>

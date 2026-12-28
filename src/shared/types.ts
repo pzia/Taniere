@@ -42,6 +42,7 @@ export interface PropertyPhoto {
   url: string;
   position: number;
   caption: string | null;
+  is_significant: boolean;
   created_at: string;
 }
 
@@ -186,6 +187,7 @@ export interface Property {
   created_at: string;
   updated_at: string;
   location: PropertyLocation | null;
+  cover_photo: PropertyPhoto | null;
   metadata: PropertyMetadata[];
   urls: PropertyUrl[];
   travel: TravelDestination[];

@@ -105,6 +105,8 @@ La commande refuse toute autre branche, toute origine différente et tout arbre 
 
 En cas d’échec du smoke seulement, le Worker revient à la version précédente lorsqu’elle est connue. Un échec avant le smoke ne provoque aucun rollback. Aucune migration D1 n’est annulée automatiquement ; une restauration D1 reste une opération manuelle à partir de l’export SQL local. Suivre [la procédure de restauration jetable et de rétention](./restore-d1.md) et consulter [la preuve datée](./restore-evidence.md) avant toute opération réelle.
 
+La sélection de photo significative est additive et ne crée aucun stockage public. Son affichage utilise l’URL HTTPS explicitement fournie par l’utilisateur, avec `referrerPolicy="no-referrer"` et un repli en cas d’indisponibilité. Après déploiement, recetter sur navigateur réel la photo, son repli, le premier onglet Synthèse, les résumés clavier de la carte et l’absence de déplacement automatique de celle-ci.
+
 ### Retour arrière du catalogue d’actions
 
 Pour revenir à un Worker sans catalogue, désactiver les actions dans `Configuration > Actions métiers`, conserver les propositions et l’audit, puis déployer la version précédente après un nouvel export D1. Les tables additives ne sont pas supprimées et l’historique reste consultable dans D1. Toute suppression physique exceptionnelle exige une procédure manuelle séparée, une sauvegarde préalable et une approbation humaine ; elle ne fait jamais partie du déploiement ou du rollback automatique.
@@ -151,5 +153,6 @@ Avant usage réel, recetter encore :
 - les appels PRIM réels, les quotas et la marche exclusive ;
 - MCP Inspector puis les connecteurs Vibe Work web et Android ;
 - l’installation PWA et le partage sur les appareils cibles ;
+- la navigation clavier, les cibles tactiles, les contrastes et l’absence de débordement de 320 à 1440 px sur navigateur réel ;
 - les alertes 5xx et files en échec ;
 - l’application de la politique manuelle de rétention et de suppression sécurisée des exports locaux, décrite dans [le guide de restauration](./restore-d1.md).

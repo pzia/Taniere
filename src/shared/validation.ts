@@ -302,6 +302,13 @@ export const photoCreateSchema = photoInputSchema.extend({
   version: z.number().int().positive(),
 });
 
+export const photoSelectionSchema = z
+  .object({
+    photo_id: z.string().uuid(),
+    version: z.number().int().positive(),
+  })
+  .strict();
+
 export const locationInputSchema = z
   .object({
     normalized_address: z.string().trim().min(1).max(500),
