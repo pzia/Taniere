@@ -348,50 +348,89 @@ export class PrimService implements MobilityProvider {
       places?: Array<Record<string, unknown>>;
       features?: Array<Record<string, unknown>>;
     };
-    const places = payload.places ?? payload.features ?? [];
-    const results = places.slice(0, 8).map((place, index): GeocodeResult => {
-      const coordinates = (place.coord ?? place.geometry ?? {}) as Record<
-        string,
-        unknown
-      >;
-      const rawCoordinates = (place.coordinates ??
-        coordinates.coordinates ??
-        []) as unknown[];
-      const latitude = asNullableNumber(
-        coordinates.lat ?? coordinates.latitude ?? rawCoordinates[1],
-      );
-      const longitude = asNullableNumber(
-        coordinates.lon ??
-          coordinates.lng ??
-          coordinates.longitude ??
-          rawCoordinates[0],
-      );
-      if (latitude === null || longitude === null)
-        throw new DomainError(
-          502,
-          "prim_invalid_response",
-          "Coordonnée PRIM invalide",
+    const candidates = payload.places ?? payload.features;
+    const places = Array.isArray(candidates) ? candidates : [];
+    const results = places
+      .slice(0, 8)
+      .flatMap((place, index): GeocodeResult[] => {
+        const embeddedType = asNullableString(place.embedded_type);
+        const embedded = embeddedType ? place[embeddedType] : null;
+        const entity =
+          embedded !== null &&
+          typeof embedded === "object" &&
+          !Array.isArray(embedded)
+            ? (embedded as Record<string, unknown>)
+            : place;
+        const coordinates = (entity.coord ??
+          entity.geometry ??
+          place.coord ??
+          place.geometry ??
+          {}) as Record<string, unknown>;
+        const rawCoordinates =
+          entity.coordinates ?? coordinates.coordinates ?? place.coordinates;
+        const coordinatePair = Array.isArray(rawCoordinates)
+          ? rawCoordinates
+          : [];
+        const latitude = asNullableNumber(
+          coordinates.lat ?? coordinates.latitude ?? coordinatePair[1],
         );
-      const precisionValue = asString(
-        place.precision ?? place.type,
-      ).toLowerCase();
-      const precision: LocationPrecision = precisionValue.includes("rooftop")
-        ? "rooftop"
-        : precisionValue.includes("interpol")
-          ? "interpolated"
-          : "approximate";
-      const label =
-        asNullableString(place.label) ?? asString(place.name ?? clean);
-      return {
-        id: asString(place.id ?? `prim-${index}`),
-        label,
-        latitude,
-        longitude,
-        precision,
-        confidence: asNullableNumber(place.confidence ?? place.score),
-        source_reference: asNullableString(place.id),
-      };
-    });
+        const longitude = asNullableNumber(
+          coordinates.lon ??
+            coordinates.lng ??
+            coordinates.longitude ??
+            coordinatePair[0],
+        );
+        if (
+          latitude === null ||
+          longitude === null ||
+          !Number.isFinite(latitude) ||
+          !Number.isFinite(longitude) ||
+          Math.abs(latitude) > 90 ||
+          Math.abs(longitude) > 180
+        )
+          return [];
+        const precisionValue = asString(
+          entity.precision ??
+            entity.type ??
+            place.precision ??
+            place.type ??
+            embeddedType,
+        ).toLowerCase();
+        const precision: LocationPrecision = precisionValue.includes("rooftop")
+          ? "rooftop"
+          : precisionValue.includes("interpol")
+            ? "interpolated"
+            : "approximate";
+        const label =
+          asNullableString(entity.label) ??
+          asNullableString(place.label) ??
+          asString(entity.name ?? place.name ?? clean);
+        const id = asString(entity.id ?? place.id ?? `prim-${index}`);
+        return [
+          {
+            id,
+            label,
+            latitude,
+            longitude,
+            precision,
+            confidence: asNullableNumber(
+              entity.confidence ??
+                entity.score ??
+                place.confidence ??
+                place.score,
+            ),
+            source_reference: asNullableString(entity.id ?? place.id),
+            result_type:
+              embeddedType ?? asNullableString(entity.type ?? place.type),
+          },
+        ];
+      });
+    if (places.length > 0 && results.length === 0)
+      throw new DomainError(
+        502,
+        "prim_invalid_response",
+        "Coordonnée PRIM invalide",
+      );
     await this.repository.setCachedGeocode(
       queryKey,
       results,
