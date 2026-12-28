@@ -5,7 +5,7 @@ import { CredentialService } from "../src/worker/credentials";
 import type { Env } from "../src/worker/env";
 import type { Repository } from "../src/worker/repository";
 import { PrimService } from "../src/worker/travel";
-import { createTestDatabase, testEnv } from "./helpers";
+import { createTestDatabase, testCredentialsKek, testEnv } from "./helpers";
 
 let database: Awaited<ReturnType<typeof createTestDatabase>>;
 let env: Env;
@@ -55,7 +55,7 @@ describe("coffre de la clé PRIM", () => {
       status: 503,
       code: "credentials_not_configured",
     });
-    env.CREDENTIALS_KEK = "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8";
+    env.CREDENTIALS_KEK = testCredentialsKek();
     await credentials.setPrimApiKey("cle-prim-de-test");
     env.CREDENTIALS_KEK = Buffer.alloc(32, 9).toString("base64url");
     await expect(credentials.getPrimApiKey()).rejects.toMatchObject({

@@ -49,6 +49,10 @@ export async function createTestDatabase(): Promise<{
   return { db, dispose: () => mf.dispose() };
 }
 
+export function testCredentialsKek(): string {
+  return Buffer.alloc(32, 7).toString("base64url");
+}
+
 export function testEnv(db: D1Database, passwordHash = ""): Env {
   const rateLimiter = {
     idFromName: () => ({ name: "global" }),
@@ -61,7 +65,7 @@ export function testEnv(db: D1Database, passwordHash = ""): Env {
     DB: db,
     RATE_LIMITER: rateLimiter,
     AUTH_PASSWORD_HASH: passwordHash,
-    CREDENTIALS_KEK: "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8",
+    CREDENTIALS_KEK: testCredentialsKek(),
     PRIM_API_KEY: "test",
     PRIM_BASE_URL: "https://prim.invalid",
     PRIM_WALK_VERIFIED: "false",
