@@ -1,5 +1,10 @@
 # Journal des changements du guide
 
+## docs 1.5.0 — API 1.5.0 — 2026-12-28
+
+- Ajout du 22e outil MCP statique `recompute_travel_times`, aligné sur la route REST de recalcul et soumis à approbation utilisateur explicite.
+- Le contexte horaire est validé, les tâches actives ne sont pas dupliquées et les estimations valides non expirées restent réutilisées.
+
 ## docs 1.4.0 — API 1.4.0 — 2026-12-28
 
 - PRIM redevient le fournisseur unique pour le géocodage et les trajets ; BAN/MOTIS est désactivé dans la fabrique, Wrangler, l’API et l’UI, sans suppression de ses archives.

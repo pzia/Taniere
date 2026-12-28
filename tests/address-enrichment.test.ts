@@ -556,10 +556,10 @@ describe("action métier et contrat MCP", () => {
     ).toMatchObject({ status: "proposed", verified_by_user: false });
   });
 
-  it("expose le 21e outil statique et retourne docs_version lors de l’appel", async () => {
+  it("expose l’enrichissement d’adresse et retourne docs_version lors de l’appel", async () => {
     const fixture = await createFixture();
     const tools = await mcpRpc("tools/list", {});
-    expect(tools.result?.tools).toHaveLength(21);
+    expect(tools.result?.tools).toHaveLength(22);
     expect(tools.result?.tools?.map((tool) => tool.name)).toContain(
       "propose_address_enrichment",
     );
@@ -573,7 +573,7 @@ describe("action métier et contrat MCP", () => {
     expect(response.result?.structuredContent).toMatchObject({
       location_id: expect.any(String),
       replayed: false,
-      docs_version: "1.4.0",
+      docs_version: "1.5.0",
     });
   });
 });

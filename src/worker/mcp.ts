@@ -168,6 +168,25 @@ async function callTool(
         { destinations: await repository.listDestinations() },
         env,
       );
+    case "recompute_travel_times": {
+      const { context_key: contextKey } = parseWithSchema(
+        args,
+        z
+          .object({
+            context_key: z
+              .string()
+              .regex(/^[a-zA-Z0-9_-]+$/)
+              .max(80)
+              .optional()
+              .default("default"),
+          })
+          .strict(),
+      );
+      return withDocs(
+        { jobs: await repository.recomputeTravel(contextKey) },
+        env,
+      );
+    }
     case "list_metadata_definitions":
       return withDocs(
         { definitions: await repository.listMetadataDefinitions() },
