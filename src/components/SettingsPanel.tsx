@@ -7,7 +7,12 @@ import {
   contrastRatio,
   normalizeColor,
 } from "../shared/colors";
-import { travelJobStatusLabels } from "../shared/labels";
+import {
+  metadataLabel,
+  metadataStateLabels,
+  metadataTypeLabels,
+  travelJobStatusLabels,
+} from "../shared/labels";
 import type { AgentKeyMetadata } from "../worker/auth";
 import { BusinessActionsPanel } from "./BusinessActionsPanel";
 import { StatusBadge } from "./StatusBadge";
@@ -113,24 +118,81 @@ export function SettingsPanel({
   );
 }
 
-function DestinationsSection({
+export function DestinationsSection({
   destinations,
   onChanged,
 }: {
   destinations: Destination[];
   onChanged: () => void | Promise<void>;
 }) {
+  const [editing, setEditing] = useState<string | null>(null);
   return (
     <div className="stack-form">
-      <DestinationForm key="new" onChanged={onChanged} />
-      <div className="card-list">
-        {destinations.map((destination) => (
-          <DestinationForm
-            key={`${destination.id}-${destination.version}`}
-            destination={destination}
-            onChanged={onChanged}
-          />
-        ))}
+      <div>
+        <button
+          type="button"
+          aria-expanded={editing === "new"}
+          onClick={() => setEditing(editing === "new" ? null : "new")}
+        >
+          {editing === "new" ? "Annuler la création" : "Nouvelle destination"}
+        </button>
+      </div>
+      {editing === "new" && (
+        <DestinationForm
+          key="new"
+          onChanged={onChanged}
+          onDone={() => setEditing(null)}
+        />
+      )}
+      {destinations.length === 0 && (
+        <p className="muted">Aucune destination enregistrée.</p>
+      )}
+      <div className="card-list settings-summary-list">
+        {destinations.map((destination) => {
+          const open = editing === destination.id;
+          return (
+            <div
+              className="settings-summary-item"
+              key={`${destination.id}-${destination.version}`}
+            >
+              <article className="card compact">
+                <div className="section-header">
+                  <div>
+                    <h3>{destination.name}</h3>
+                    <p>{destination.address_label}</p>
+                    <p className="muted">
+                      {destination.active ? "Active" : "Inactive"}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    aria-expanded={open}
+                    onClick={() => setEditing(open ? null : destination.id)}
+                  >
+                    {open ? "Fermer" : "Modifier"}
+                  </button>
+                </div>
+                <details className="technical-details">
+                  <summary>Informations techniques</summary>
+                  <p>
+                    Version {destination.version} · Identifiant {destination.id}
+                    <br />
+                    Coordonnées : {destination.latitude ??
+                      "non renseignée"},{" "}
+                    {destination.longitude ?? "non renseigné"}
+                  </p>
+                </details>
+              </article>
+              {open && (
+                <DestinationForm
+                  destination={destination}
+                  onChanged={onChanged}
+                  onDone={() => setEditing(null)}
+                />
+              )}
+            </div>
+          );
+        })}
       </div>
     </div>
   );
@@ -139,9 +201,11 @@ function DestinationsSection({
 function DestinationForm({
   destination,
   onChanged,
+  onDone,
 }: {
   destination?: Destination;
   onChanged: () => void | Promise<void>;
+  onDone?: () => void;
 }) {
   const [form, setForm] = useState({
     name: destination?.name ?? "",
@@ -191,6 +255,7 @@ function DestinationForm({
         },
       );
       await onChanged();
+      onDone?.();
     } catch (caught) {
       setError(errorMessage(caught));
     } finally {
@@ -274,6 +339,11 @@ function DestinationForm({
         </label>
       </div>
       <div className="button-row">
+        {onDone && (
+          <button type="button" onClick={onDone}>
+            Annuler
+          </button>
+        )}
         <button
           type="button"
           disabled={busy || form.address_label.trim().length < 3}
@@ -312,24 +382,78 @@ function DestinationForm({
   );
 }
 
-function StatusesSection({
+export function StatusesSection({
   statuses,
   onChanged,
 }: {
   statuses: Status[];
   onChanged: () => void | Promise<void>;
 }) {
+  const [editing, setEditing] = useState<string | null>(null);
   return (
     <div className="stack-form">
-      <StatusForm statuses={statuses} onChanged={onChanged} />
-      {statuses.map((status) => (
+      <div>
+        <button
+          type="button"
+          aria-expanded={editing === "new"}
+          onClick={() => setEditing(editing === "new" ? null : "new")}
+        >
+          {editing === "new" ? "Annuler la création" : "Nouveau statut"}
+        </button>
+      </div>
+      {editing === "new" && (
         <StatusForm
-          key={status.code}
           statuses={statuses}
-          status={status}
           onChanged={onChanged}
+          onDone={() => setEditing(null)}
         />
-      ))}
+      )}
+      {statuses.length === 0 && (
+        <p className="muted">Aucun statut enregistré.</p>
+      )}
+      <div className="card-list settings-summary-list">
+        {statuses.map((status) => {
+          const open = editing === status.code;
+          return (
+            <div className="settings-summary-item" key={status.code}>
+              <article className="card compact">
+                <div className="section-header">
+                  <div>
+                    <StatusBadge label={status.label} color={status.color} />
+                    <p className="muted">
+                      {status.active ? "Active" : "Inactive"} ·{" "}
+                      {status.is_candidate
+                        ? "Candidat à l’achat"
+                        : "Non candidat"}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    aria-expanded={open}
+                    onClick={() => setEditing(open ? null : status.code)}
+                  >
+                    {open ? "Fermer" : "Modifier"}
+                  </button>
+                </div>
+                <details className="technical-details">
+                  <summary>Informations techniques</summary>
+                  <p>
+                    Code {status.code} · Ordre {status.sort_order}
+                  </p>
+                </details>
+              </article>
+              {open && (
+                <StatusForm
+                  statuses={statuses}
+                  status={status}
+                  onChanged={onChanged}
+                  onDone={() => setEditing(null)}
+                />
+              )}
+            </div>
+          );
+        })}
+      </div>
     </div>
   );
 }
@@ -338,10 +462,12 @@ export function StatusForm({
   status,
   statuses,
   onChanged,
+  onDone,
 }: {
   status?: Status;
   statuses: Status[];
   onChanged: () => void | Promise<void>;
+  onDone?: () => void;
 }) {
   const [form, setForm] = useState({
     code: status?.code ?? "",
@@ -373,6 +499,7 @@ export function StatusForm({
         body: { ...form, sort_order: Number(form.sort_order) },
       });
       await onChanged();
+      onDone?.();
     } catch (caught) {
       setError(errorMessage(caught));
     } finally {
@@ -381,6 +508,7 @@ export function StatusForm({
   };
   return (
     <form onSubmit={submit} className="card stack-form">
+      <h3>{status ? `Modifier ${status.label}` : "Nouveau statut"}</h3>
       <div className="form-grid">
         <label>
           Code
@@ -483,9 +611,16 @@ export function StatusForm({
           </button>
         </div>
       )}
-      <button type="submit" className="primary" disabled={busy}>
-        {status ? "Enregistrer le statut" : "Créer le statut"}
-      </button>
+      <div className="button-row">
+        {onDone && (
+          <button type="button" onClick={onDone}>
+            Annuler
+          </button>
+        )}
+        <button type="submit" className="primary" disabled={busy}>
+          {status ? "Enregistrer le statut" : "Créer le statut"}
+        </button>
+      </div>
       {error && (
         <p className="error" role="alert">
           {error}
@@ -495,23 +630,80 @@ export function StatusForm({
   );
 }
 
-function DefinitionsSection({
+export function DefinitionsSection({
   definitions,
   onChanged,
 }: {
   definitions: MetadataDefinition[];
   onChanged: () => void | Promise<void>;
 }) {
+  const [editing, setEditing] = useState<string | null>(null);
   return (
     <div className="stack-form">
-      <DefinitionForm onChanged={onChanged} />
-      {definitions.map((definition) => (
-        <DefinitionForm
-          key={`${definition.key}-${definition.updated_at}`}
-          definition={definition}
-          onChanged={onChanged}
-        />
-      ))}
+      <div>
+        <button
+          type="button"
+          aria-expanded={editing === "new"}
+          onClick={() => setEditing(editing === "new" ? null : "new")}
+        >
+          {editing === "new" ? "Annuler la création" : "Nouvelle métadonnée"}
+        </button>
+      </div>
+      {editing === "new" && (
+        <DefinitionForm onChanged={onChanged} onDone={() => setEditing(null)} />
+      )}
+      {definitions.length === 0 && (
+        <p className="muted">Aucune métadonnée enregistrée.</p>
+      )}
+      <div className="card-list settings-summary-list">
+        {definitions.map((definition) => {
+          const open = editing === definition.key;
+          return (
+            <div
+              className="settings-summary-item"
+              key={`${definition.key}-${definition.updated_at}`}
+            >
+              <article className="card compact">
+                <div className="section-header">
+                  <div>
+                    <h3>{metadataLabel(definition.key)}</h3>
+                    <p className="muted">
+                      {metadataTypeLabels[definition.value_type]}
+                      {definition.unit ? ` · ${definition.unit}` : ""} ·{" "}
+                      {metadataStateLabels[definition.state]} ·{" "}
+                      {definition.filterable ? "Filtrable" : "Non filtrable"}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    aria-expanded={open}
+                    onClick={() => setEditing(open ? null : definition.key)}
+                  >
+                    {open ? "Fermer" : "Modifier"}
+                  </button>
+                </div>
+                <details className="technical-details">
+                  <summary>Informations techniques</summary>
+                  <p>
+                    Clé {definition.key} · Mise à jour le{" "}
+                    {new Date(definition.updated_at).toLocaleString("fr-FR")}
+                    {definition.enum_values
+                      ? ` · Valeurs : ${definition.enum_values.join(", ")}`
+                      : ""}
+                  </p>
+                </details>
+              </article>
+              {open && (
+                <DefinitionForm
+                  definition={definition}
+                  onChanged={onChanged}
+                  onDone={() => setEditing(null)}
+                />
+              )}
+            </div>
+          );
+        })}
+      </div>
     </div>
   );
 }
@@ -519,9 +711,11 @@ function DefinitionsSection({
 function DefinitionForm({
   definition,
   onChanged,
+  onDone,
 }: {
   definition?: MetadataDefinition;
   onChanged: () => void | Promise<void>;
+  onDone?: () => void;
 }) {
   const [form, setForm] = useState({
     key: definition?.key ?? "",
@@ -561,6 +755,7 @@ function DefinitionForm({
         },
       );
       await onChanged();
+      onDone?.();
     } catch (caught) {
       setError(errorMessage(caught));
     } finally {
@@ -569,6 +764,11 @@ function DefinitionForm({
   };
   return (
     <form onSubmit={submit} className="card stack-form">
+      <h3>
+        {definition
+          ? `Modifier ${metadataLabel(definition.key)}`
+          : "Nouvelle métadonnée"}
+      </h3>
       <div className="form-grid">
         <label>
           Clé
@@ -656,9 +856,18 @@ function DefinitionForm({
           </label>
         )}
       </div>
-      <button type="submit" className="primary" disabled={busy}>
-        {definition ? "Enregistrer / valider / rejeter" : "Créer la définition"}
-      </button>
+      <div className="button-row">
+        {onDone && (
+          <button type="button" onClick={onDone}>
+            Annuler
+          </button>
+        )}
+        <button type="submit" className="primary" disabled={busy}>
+          {definition
+            ? "Enregistrer / valider / rejeter"
+            : "Créer la définition"}
+        </button>
+      </div>
       {error && (
         <p className="error" role="alert">
           {error}
