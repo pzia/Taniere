@@ -103,7 +103,7 @@ La commande refuse toute autre branche, toute origine différente et tout arbre 
 5. le déploiement et le smoke de préproduction ;
 6. après taper `oui`, un nouvel export local, les migrations, le déploiement et le smoke de production.
 
-En cas d’échec du smoke seulement, le Worker revient à la version précédente lorsqu’elle est connue. Un échec avant le smoke ne provoque aucun rollback. Aucune migration D1 n’est annulée automatiquement ; une restauration D1 reste une opération manuelle à partir de l’export SQL local.
+En cas d’échec du smoke seulement, le Worker revient à la version précédente lorsqu’elle est connue. Un échec avant le smoke ne provoque aucun rollback. Aucune migration D1 n’est annulée automatiquement ; une restauration D1 reste une opération manuelle à partir de l’export SQL local. Suivre [la procédure de restauration jetable et de rétention](./restore-d1.md) et consulter [la preuve datée](./restore-evidence.md) avant toute opération réelle.
 
 ### Smoke authentifié optionnel
 
@@ -147,5 +147,5 @@ Avant usage réel, recetter encore :
 - les appels PRIM réels, les quotas et la marche exclusive ;
 - MCP Inspector puis les connecteurs Vibe Work web et Android ;
 - l’installation PWA et le partage sur les appareils cibles ;
-- une restauration d’essai depuis un export SQL local dans une base jetable ;
-- les alertes 5xx, files en échec et la rétention des exports locaux.
+- les alertes 5xx et files en échec ;
+- l’application de la politique manuelle de rétention et de suppression sécurisée des exports locaux, décrite dans [le guide de restauration](./restore-d1.md).

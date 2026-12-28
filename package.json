@@ -20,6 +20,7 @@
     "db:migrate:local": "wrangler d1 migrations apply taniere --local",
     "db:check-migrations": "node scripts/check-migrations.mjs",
     "backup:d1": "node scripts/backup-d1.mjs",
+    "restore:d1": "node scripts/restore-d1.mjs",
     "deploy:dry-run": "wrangler deploy --dry-run --env=\"\"",
     "secret:password-hash": "node scripts/generate-password-hash.mjs",
     "secret:credentials-kek": "node scripts/generate-credentials-kek.mjs",
