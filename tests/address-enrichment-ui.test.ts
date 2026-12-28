@@ -28,6 +28,7 @@ const listing: PropertyUrl = {
 const photo: PropertyPhoto = {
   id: "22222222-2222-4222-8222-222222222222",
   property_id: "property-fixture",
+  author: "user",
   url_id: listing.id,
   url: "https://images.test/facade.jpg",
   position: 0,

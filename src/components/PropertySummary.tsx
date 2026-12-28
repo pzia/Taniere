@@ -90,6 +90,8 @@ export function PropertySummary({
                 >
                   annonce associée
                 </a>
+              ) : property.cover_photo.author === "agent" ? (
+                "apport agent approuvé"
               ) : (
                 "apport utilisateur explicite"
               )}

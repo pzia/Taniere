@@ -167,6 +167,7 @@ export class Repository {
     return {
       id: asString(row.id),
       property_id: asString(row.property_id),
+      author: asString(row.author) as Author,
       url_id: asNullableString(row.url_id),
       url: asString(row.url),
       position: asNumber(row.position),
@@ -1785,6 +1786,12 @@ export class Repository {
   async addPhoto(
     propertyId: string,
     input: PhotoCreateInput,
+    options: {
+      author?: Author;
+      idempotencyKey?: string;
+      requestHash?: string;
+      setAsCover?: boolean;
+    } = {},
   ): Promise<PropertyDetail> {
     await this.propertyRow(propertyId);
     if (input.url_id) {
@@ -1808,33 +1815,71 @@ export class Repository {
     if (duplicate) throw new ConflictError("Cette photo est déjà associée");
     const id = crypto.randomUUID();
     const timestamp = now();
-    try {
-      const results = await this.db.batch([
+    const statements: D1PreparedStatement[] = [];
+    if (options.idempotencyKey && options.requestHash) {
+      statements.push(
         this.db
           .prepare(
-            `INSERT INTO property_photos (
-              id, property_id, url_id, url, position, caption, created_at
-            ) SELECT ?, ?, ?, ?, ?, ?, ?
-            WHERE EXISTS (SELECT 1 FROM properties WHERE id = ? AND version = ?)`,
+            `INSERT INTO idempotency_keys (key, request_hash, response_json, created_at)
+            SELECT ?, ?, '{}', ? WHERE EXISTS (
+              SELECT 1 FROM properties WHERE id = ? AND version = ?
+            )`,
           )
           .bind(
-            id,
-            propertyId,
-            input.url_id,
-            input.url,
-            input.position,
-            input.caption,
+            options.idempotencyKey,
+            options.requestHash,
             timestamp,
             propertyId,
             input.version,
           ),
-        bumpDataVersion(this.db, { id: propertyId, version: input.version }),
+      );
+    }
+    statements.push(
+      this.db
+        .prepare(
+          `INSERT INTO property_photos (
+            id, property_id, author, url_id, url, position, caption, created_at
+          ) SELECT ?, ?, ?, ?, ?, ?, ?, ?
+          WHERE EXISTS (SELECT 1 FROM properties WHERE id = ? AND version = ?)`,
+        )
+        .bind(
+          id,
+          propertyId,
+          options.author ?? "user",
+          input.url_id,
+          input.url,
+          input.position,
+          input.caption,
+          timestamp,
+          propertyId,
+          input.version,
+        ),
+    );
+    if (options.setAsCover) {
+      statements.push(
         this.db
           .prepare(
-            "UPDATE properties SET version = version + 1, updated_at = ? WHERE id = ? AND version = ?",
+            `INSERT INTO property_photo_selection (property_id, photo_id, selected_at)
+            SELECT ?, ?, ? WHERE EXISTS (
+              SELECT 1 FROM properties WHERE id = ? AND version = ?
+            )
+            ON CONFLICT(property_id) DO UPDATE SET
+              photo_id = excluded.photo_id,
+              selected_at = excluded.selected_at`,
           )
-          .bind(timestamp, propertyId, input.version),
-      ]);
+          .bind(propertyId, id, timestamp, propertyId, input.version),
+      );
+    }
+    statements.push(
+      bumpDataVersion(this.db, { id: propertyId, version: input.version }),
+      this.db
+        .prepare(
+          "UPDATE properties SET version = version + 1, updated_at = ? WHERE id = ? AND version = ?",
+        )
+        .bind(timestamp, propertyId, input.version),
+    );
+    try {
+      const results = await this.db.batch(statements);
       if (results[results.length - 1]?.meta.changes !== 1)
         throw new ConflictError("La version du bien a changé");
     } catch (error) {

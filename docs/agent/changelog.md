@@ -1,5 +1,10 @@
 # Journal des changements du guide
 
+## docs 1.6.0 — API 1.6.0 — 2026-12-28
+
+- Ajout de `add_property_photo` et `set_property_cover_photo`, portant le MCP à 24 outils statiques, avec approbation utilisateur, version optimiste et auteur de photo tracée.
+- L’ajout MCP est idempotent et peut sélectionner la couverture dans la même transaction. Aucun appel distant ne vérifie le MIME, la taille ou la disponibilité réelle de l’image ; le repli UI existant est conservé.
+
 ## docs 1.5.0 — API 1.5.0 — 2026-12-28
 
 - Ajout du 22e outil MCP statique `recompute_travel_times`, aligné sur la route REST de recalcul et soumis à approbation utilisateur explicite.

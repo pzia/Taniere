@@ -302,12 +302,22 @@ export const photoCreateSchema = photoInputSchema.extend({
   version: z.number().int().positive(),
 });
 
+export const agentPhotoCreateSchema = photoCreateSchema.extend({
+  id: z.string().uuid(),
+  set_as_cover: z.boolean().optional().default(false),
+  idempotency_key: z.string().trim().min(8).max(200),
+});
+
 export const photoSelectionSchema = z
   .object({
     photo_id: z.string().uuid(),
     version: z.number().int().positive(),
   })
   .strict();
+
+export const agentPhotoSelectionSchema = photoSelectionSchema.extend({
+  id: z.string().uuid(),
+});
 
 export const locationInputSchema = z
   .object({

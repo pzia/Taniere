@@ -405,6 +405,44 @@ export const MCP_TOOL_DEFINITIONS: McpToolDefinition[] = [
     },
   },
   {
+    name: "add_property_photo",
+    description: `${write("locations")} Ajoute une URL HTTPS explicitement approuvée, sans identifiant intégré, avec texte alternatif et auteur agent. La source est conservée par l’URL et l’annonce url_id facultative. Aucun appel distant ne vérifie le MIME, la taille ou la disponibilité. Même clé et même corps : retourne le résultat initial ; corps différent : conflit. set_as_cover sélectionne la couverture dans la même transaction versionnée.`,
+    inputSchema: {
+      type: "object",
+      properties: {
+        id,
+        version,
+        url_id: { type: ["string", "null"], format: "uuid", default: null },
+        url: {
+          type: "string",
+          format: "uri",
+          pattern: "^https://",
+          maxLength: 1000,
+        },
+        caption: { type: "string", minLength: 1, maxLength: 500 },
+        position: { type: "integer", minimum: 0, maximum: 1000, default: 0 },
+        set_as_cover: { type: "boolean", default: false },
+        idempotency_key: { type: "string", minLength: 8, maxLength: 200 },
+      },
+      required: ["id", "version", "url", "caption", "idempotency_key"],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "set_property_cover_photo",
+    description: `${write("locations")} Sélectionne comme cover_photo une photo déjà associée au bien, avec version optimiste. Aucune URL arbitraire, aucun appel distant et aucun faux succès si la photo est étrangère ou indisponible dans la base.`,
+    inputSchema: {
+      type: "object",
+      properties: {
+        id,
+        photo_id: { type: "string", format: "uuid" },
+        version,
+      },
+      required: ["id", "photo_id", "version"],
+      additionalProperties: false,
+    },
+  },
+  {
     name: "propose_metadata_definition",
     description: `${write("properties")} Propose une définition typée. Le serveur force l’état proposed ; aucune valeur métier ne peut être écrite avant validation utilisateur.`,
     inputSchema: {

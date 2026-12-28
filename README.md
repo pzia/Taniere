@@ -2,7 +2,7 @@
 
 Application web mono-utilisateur, adaptive et installable pour rechercher des biens immobiliers à Paris, les comparer et suivre leurs temps de trajet. React/TypeScript/Vite/Leaflet côté client ; Worker Cloudflare, D1, Queues et Durable Object côté serveur ; serveur MCP Streamable HTTP pour Vibe.
 
-La [spécification initiale](docs/specifications/recherche-immobiliere-paris.md) est conservée comme archive historique 0.7. Le contrat applicable est API/docs 1.5.0 : l’[addendum du 28 décembre 2026](docs/specifications/addendum-2026-12-28.md) consolide les chambres incertaines, les valeurs sourcées, le salon, les doublons, le compte initial, la mobilité PRIM Navitia et le déploiement local ; il prévaut en cas de contradiction. La [procédure de déploiement](docs/deployment.md) décrit les commandes à exécuter depuis le poste utilisateur.
+La [spécification initiale](docs/specifications/recherche-immobiliere-paris.md) est conservée comme archive historique 0.7. Le contrat applicable est API/docs 1.6.0 : l’[addendum du 28 décembre 2026](docs/specifications/addendum-2026-12-28.md) consolide les chambres incertaines, les valeurs sourcées, le salon, les doublons, le compte initial, la mobilité PRIM Navitia et le déploiement local ; il prévaut en cas de contradiction. La [procédure de déploiement](docs/deployment.md) décrit les commandes à exécuter depuis le poste utilisateur.
 
 ## Fonctionnalités
 
@@ -15,7 +15,8 @@ La [spécification initiale](docs/specifications/recherche-immobiliere-paris.md)
 - Suivi manuel `last_verified_at`, `link_status` et `availability` des annonces, sans scraping.
 - Propositions de fusion de doublons non destructives avec revue utilisateur et contrôle atomique des versions.
 - Localisation historique, rayon d’incertitude, scores déclaré/validé et propositions agent sans remplacement avant revue.
-- Enrichissement d’adresse idempotent avec preuves UUID, photos HTTPS ajoutées par l’utilisateur et revue individuelle accepter/corriger/refuser.
+- Enrichissement d’adresse idempotent avec preuves UUID, photos HTTPS et revue individuelle accepter/corriger/refuser.
+- Ajout de photo et choix de `cover_photo` via MCP après approbation, avec auteur tracée, idempotence et version optimiste, sans validation distante de l’image.
 - Notes utilisateur et agent séparées, métadonnées typées, statuts et filtres sauvegardés dans D1.
 - Catalogue d’actions déclaratives personnalisé dans D1, propositions MCP idempotentes et revue utilisateur avant toute exécution allowlistée.
 - Recalcul des temps de trajet via `recompute_travel_times` dans le MCP, après approbation explicite et sans dupliquer les tâches actives ni les estimations valides.
@@ -47,7 +48,7 @@ npm run secret:mcp
 npm run secret:mcp:store
 ```
 
-Ouvrir vous-même `.mcp-secret.json` pour copier le secret dans le connecteur Vibe ; ne le collez pas dans une conversation. L’URL locale est `http://127.0.0.1:8787/mcp`, avec `Authorization: Bearer <secret>`. L’outil `get_agent_documentation` documente les 22 outils et les sept chapitres du guide.
+Ouvrir vous-même `.mcp-secret.json` pour copier le secret dans le connecteur Vibe ; ne le collez pas dans une conversation. L’URL locale est `http://127.0.0.1:8787/mcp`, avec `Authorization: Bearer <secret>`. L’outil `get_agent_documentation` documente les 24 outils et les sept chapitres du guide.
 
 ## Vérifications
 

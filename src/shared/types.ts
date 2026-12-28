@@ -51,6 +51,7 @@ export interface LocationEvidence extends LocationEvidenceInput {
 export interface PropertyPhoto {
   id: string;
   property_id: string;
+  author: Author;
   url_id: string | null;
   url: string;
   position: number;

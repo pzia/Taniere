@@ -46,6 +46,7 @@ const statuses: Status[] = [
 const photo: PropertyPhoto = {
   id: "42222222-2222-4222-8222-222222222222",
   property_id: "property-summary-ui",
+  author: "user",
   url_id: null,
   url: "https://images.test/summary-cover.jpg",
   position: 0,
@@ -109,6 +110,30 @@ describe("synthèse et résumé de marqueur", () => {
     expect(markup).toContain('loading="lazy"');
     expect(markup).toContain('referrerPolicy="no-referrer"');
     expect(markup).not.toContain("Métadonnées typées");
+  });
+
+  it("distingue une photo agent approuvée d’un apport utilisateur", () => {
+    const agentPhoto = { ...photo, author: "agent" as const };
+    const property = propertyDetail({ cover_photo: agentPhoto });
+    property.photos = [agentPhoto];
+    const markup = renderToStaticMarkup(
+      createElement(PropertyEditor, {
+        property,
+        statuses,
+        definitions: [],
+        onChanged: () => undefined,
+        onClose: () => undefined,
+      }),
+    );
+    expect(markup).toContain("apport agent approuvé");
+    expect(markup).not.toContain("apport utilisateur explicite");
+    const mapMarkup = renderToStaticMarkup(
+      createElement(PropertyMapSummary, {
+        property,
+        onOpen: () => undefined,
+      }),
+    );
+    expect(mapMarkup).toContain("Source de la photo : apport agent approuvé");
   });
 
   it("échappe les données non sûres et n’expose aucune note ou commentaire", () => {
