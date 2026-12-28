@@ -18,6 +18,14 @@ import { CredentialService } from "./credentials";
 import { DomainError, RateLimitError, ValidationError } from "./errors";
 import type { Repository } from "./repository";
 import type { TravelJob } from "../shared/types";
+import {
+  classifyPrimFailure,
+  primDiagnosticHeaders,
+  readPrimBodyExcerpt,
+  sanitizePrimText,
+  sanitizePrimUrl,
+} from "./prim-diagnostics";
+import type { PrimDiagnostic, PrimFailureCategory } from "./prim-diagnostics";
 
 export type TravelQueueMessage = TravelJob;
 
@@ -46,6 +54,85 @@ function navitiaDate(value: unknown): string | null {
   return new Date(
     `${year}-${month}-${day}T${hour}:${minute}:${second}Z`,
   ).toISOString();
+}
+
+function makePrimDiagnostic(
+  env: Env,
+  url: string,
+  credentialSource: PrimDiagnostic["credential_source"],
+  category: PrimFailureCategory,
+  status: number | null,
+  response: Response | null,
+  bodyExcerpt: string | null,
+  bodyTruncated: boolean,
+): PrimDiagnostic {
+  const contentType = response?.headers.get("content-type");
+  return {
+    timestamp: now(),
+    environment: env.ENVIRONMENT,
+    method: "GET",
+    url: sanitizePrimUrl(url),
+    authentication_header: "apikey",
+    credential_present: true,
+    credential_source: credentialSource,
+    category,
+    status,
+    content_type: contentType ? sanitizePrimText(contentType, 200) : null,
+    headers: response ? primDiagnosticHeaders(response.headers) : {},
+    body_excerpt: bodyExcerpt,
+    body_truncated: bodyTruncated,
+  };
+}
+
+function logPrimDiagnostic(diagnostic: PrimDiagnostic): void {
+  console.error("PRIM diagnostic", JSON.stringify(diagnostic));
+}
+
+function primFailure(diagnostic: PrimDiagnostic): DomainError {
+  const details = {
+    category: diagnostic.category,
+    upstream_status: diagnostic.status,
+    diagnostic,
+  };
+  switch (diagnostic.category) {
+    case "authentication":
+      return new DomainError(
+        502,
+        "prim_authentication",
+        `Authentification PRIM refusée (HTTP ${diagnostic.status})`,
+        details,
+      );
+    case "quota":
+      return new DomainError(
+        429,
+        "prim_quota",
+        "Quota PRIM distant atteint",
+        details,
+      );
+    case "filtering":
+      return new DomainError(
+        502,
+        "prim_filtering",
+        "Filtrage amont PRIM suspecté ; conserver le Ray ID pour le support",
+        details,
+      );
+    case "unavailable":
+      return new DomainError(
+        503,
+        "prim_unavailable",
+        diagnostic.status === null
+          ? "Service PRIM indisponible"
+          : `Service PRIM indisponible (HTTP ${diagnostic.status})`,
+        details,
+      );
+    case "upstream":
+      return new DomainError(
+        502,
+        "prim_error",
+        `PRIM a répondu ${diagnostic.status}`,
+        details,
+      );
+  }
 }
 
 export class PrimService {
@@ -79,11 +166,11 @@ export class PrimService {
     path: string,
     parameters: URLSearchParams,
   ): Promise<unknown> {
-    const apiKey = await new CredentialService(
+    const credential = await new CredentialService(
       this.env.DB,
       this.env,
-    ).getPrimApiKey();
-    if (!apiKey)
+    ).getPrimApiKeyRecord();
+    if (!credential)
       throw new DomainError(
         503,
         "prim_not_configured",
@@ -95,25 +182,73 @@ export class PrimService {
     let response: Response;
     try {
       response = await fetch(url, {
-        headers: { Accept: "application/json", apikey: apiKey },
+        headers: { Accept: "application/json", apikey: credential.apiKey },
         signal: AbortSignal.timeout(10_000),
       });
     } catch {
+      const diagnostic = makePrimDiagnostic(
+        this.env,
+        url,
+        credential.source,
+        "unavailable",
+        null,
+        null,
+        null,
+        false,
+      );
+      logPrimDiagnostic(diagnostic);
+      throw primFailure(diagnostic);
+    }
+    if (!response.ok) {
+      let excerpt = { text: "", truncated: true };
+      try {
+        excerpt = await readPrimBodyExcerpt(response);
+      } catch {
+        void 0;
+      }
+      const category = classifyPrimFailure(
+        response.status,
+        response.headers,
+        excerpt.text,
+      );
+      const diagnostic = makePrimDiagnostic(
+        this.env,
+        url,
+        credential.source,
+        category,
+        response.status,
+        response,
+        excerpt.text,
+        excerpt.truncated,
+      );
+      logPrimDiagnostic(diagnostic);
+      throw primFailure(diagnostic);
+    }
+    try {
+      return (await response.json()) as unknown;
+    } catch {
+      const diagnostic = makePrimDiagnostic(
+        this.env,
+        url,
+        credential.source,
+        "upstream",
+        response.status,
+        response,
+        null,
+        false,
+      );
+      logPrimDiagnostic(diagnostic);
       throw new DomainError(
         502,
-        "prim_unavailable",
-        "Service PRIM indisponible",
+        "prim_invalid_response",
+        "Réponse PRIM JSON invalide",
+        {
+          category: "upstream",
+          upstream_status: response.status,
+          diagnostic,
+        },
       );
     }
-    if (response.status === 429)
-      throw new RateLimitError("Quota PRIM distant atteint");
-    if (!response.ok)
-      throw new DomainError(
-        502,
-        "prim_error",
-        `PRIM a répondu ${response.status}`,
-      );
-    return response.json() as Promise<unknown>;
   }
 
   async searchAddress(query: string): Promise<GeocodeResult[]> {
