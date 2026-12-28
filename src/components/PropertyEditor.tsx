@@ -1,6 +1,7 @@
 import { useId, useState } from "react";
 import type { FormEvent } from "react";
 import { api, errorMessage } from "../api";
+import { metadataTypeLabels } from "../shared/labels";
 import type {
   MetadataDefinition,
   MetadataValue,
@@ -238,7 +239,7 @@ function MetadataValueRow({
     <article className="card compact">
       <strong>{definition.key}</strong>{" "}
       <span className="muted">
-        ({definition.value_type}
+        ({metadataTypeLabels[definition.value_type]}
         {definition.unit ? ` · ${definition.unit}` : ""})
       </span>
       <div className="form-grid three">

@@ -1,6 +1,15 @@
 import { useEffect, useRef } from "react";
 import { accessibleStatusColor } from "../shared/colors";
-import { bedroomSummary } from "../shared/property-summary";
+import {
+  availabilityStatusLabels,
+  linkStatusLabels,
+  locationPrecisionLabels,
+} from "../shared/labels";
+import {
+  bedroomSummary,
+  pricePerSquareMeter,
+  travelSummary,
+} from "../shared/property-summary";
 import type { Property } from "../shared/types";
 import { StatusBadge } from "./StatusBadge";
 
@@ -17,6 +26,20 @@ export function PropertyCard({
 }) {
   const card = useRef<HTMLElement>(null);
   const statusColor = accessibleStatusColor(property.status_color);
+  const location = property.location;
+  const uncertaintyRadius = location?.uncertainty_radius_m;
+  const approximateLocation = Boolean(
+    location &&
+    (location.precision === "approximate" ||
+      location.precision === "interpolated" ||
+      (uncertaintyRadius ?? 0) > 0),
+  );
+  const unavailableLinks = property.urls.filter(
+    (url) =>
+      url.availability === "unavailable" ||
+      url.link_status === "expired" ||
+      url.link_status === "broken",
+  ).length;
   useEffect(() => {
     if (selected) card.current?.scrollIntoView({ block: "nearest" });
   }, [selected]);
@@ -53,62 +76,47 @@ export function PropertyCard({
       </header>
       <p className="property-price">
         {property.price_eur.toLocaleString("fr-FR")} € ·{" "}
-        {property.surface_m2.toLocaleString("fr-FR")} m²
+        {property.surface_m2.toLocaleString("fr-FR")} m² ·{" "}
+        {pricePerSquareMeter(property)}
       </p>
-      <p>
-        {bedroomSummary(property)}
-        {property.service_rooms !== null
-          ? ` · ${property.service_rooms} ch. de service`
-          : ""}
-        {property.convertible_rooms !== null
-          ? ` · ${property.convertible_rooms} convertible(s)`
-          : ""}
-        <br />
-        Salon : {property.living_room_m2 ?? "inconnu"} m² · Hauteur :{" "}
-        {property.ceiling_height_m ?? "inconnue"} m · Année :{" "}
-        {property.building_year ?? "inconnue"}
-      </p>
-      <p className={property.location ? "muted" : "warning"}>
-        {property.location
-          ? `Localisation ${property.location.precision}${property.location.uncertainty_radius_m !== null ? ` ± ${property.location.uncertainty_radius_m} m` : " · rayon à préciser"}`
-          : "Localisation à préciser — absente de la carte et des filtres de trajet"}
-      </p>
+      <p className="property-primary">{bedroomSummary(property)}</p>
+
       {property.travel.length > 0 && (
-        <ul className="travel-list">
+        <ul className="travel-list concise">
           {property.travel.map((travel) => (
             <li key={travel.destination_id}>
-              <strong>{travel.name}</strong> :{" "}
-              {travel.duration_seconds !== null
-                ? `${travel.approximate ? "≈ " : ""}${Math.round(travel.duration_seconds / 60)} min`
-                : "Temps indisponible"}
-              {travel.best_mode
-                ? ` (${travel.best_mode === "walk" ? "marche" : "transport"})`
-                : ""}
-              {travel.partial ? " · partiel" : ""}
-              {travel.included
-                ? ` · seuil ${travel.max_seconds! / 60} min · ${travel.threshold_passed ? "respecté" : "non respecté"}`
-                : " · non filtrée"}
-              {travel.approximate
-                ? ` · ± ${travel.uncertainty_radius_m} m`
-                : ""}
+              <strong>{travel.name || "Destination"}</strong> :{" "}
+              {travelSummary(travel)}
             </li>
           ))}
         </ul>
       )}
-      {property.urls.length > 0 && (
-        <p className="muted">
-          {property.urls.length} annonce(s) ·{" "}
-          {
-            property.urls.filter(
-              (url) =>
-                url.availability === "unavailable" ||
-                url.link_status === "expired" ||
-                url.link_status === "broken",
-            ).length
-          }{" "}
-          lien(s) expiré/cassé/indisponible
+
+      {!location && (
+        <p className="warning">
+          Localisation à préciser — absente de la carte et des filtres de
+          trajet.
         </p>
       )}
+      {approximateLocation && (
+        <p className="warning">
+          Localisation{" "}
+          {location?.precision
+            ? locationPrecisionLabels[location.precision].toLowerCase()
+            : "approximative"}
+          {" — "}
+          {uncertaintyRadius !== null && uncertaintyRadius !== undefined
+            ? `rayon d’incertitude ± ${uncertaintyRadius} m.`
+            : "rayon d’incertitude à préciser."}
+        </p>
+      )}
+      {unavailableLinks > 0 && (
+        <p className="warning">
+          {unavailableLinks} lien(s) expiré, cassé ou indisponible(s). Consultez
+          les détails pour le suivi.
+        </p>
+      )}
+
       <button
         type="button"
         className="primary"
@@ -116,6 +124,73 @@ export function PropertyCard({
       >
         Ouvrir et modifier
       </button>
+
+      <details className="technical-details property-secondary-details">
+        <summary>Détails, localisation et annonces</summary>
+        <div className="stack-form">
+          <p>
+            Salon :{" "}
+            {property.living_room_m2 === null
+              ? "surface inconnue"
+              : `${property.living_room_m2.toLocaleString("fr-FR")} m²`}
+            <br />
+            Hauteur :{" "}
+            {property.ceiling_height_m === null
+              ? "inconnue"
+              : `${property.ceiling_height_m.toLocaleString("fr-FR")} m`}
+            <br />
+            Année : {property.building_year ?? "inconnue"}
+            {property.service_rooms !== null && (
+              <>
+                <br />
+                Chambres de service : {property.service_rooms}
+              </>
+            )}
+            {property.convertible_rooms !== null && (
+              <>
+                <br />
+                Pièces convertibles : {property.convertible_rooms}
+              </>
+            )}
+          </p>
+          <p className="muted">
+            Localisation :{" "}
+            {location
+              ? locationPrecisionLabels[location.precision]
+              : "à préciser"}
+            {location &&
+              uncertaintyRadius !== null &&
+              uncertaintyRadius !== undefined && (
+                <> · rayon ± {uncertaintyRadius} m</>
+              )}
+            {location && uncertaintyRadius === null && <> · rayon à préciser</>}
+          </p>
+          <div>
+            <h4>Annonces ({property.urls.length})</h4>
+            {property.urls.length === 0 ? (
+              <p>Aucune annonce associée.</p>
+            ) : (
+              <ul className="listing-summary-list">
+                {property.urls.map((url) => (
+                  <li key={url.id}>
+                    <a href={url.url} target="_blank" rel="noreferrer nofollow">
+                      {url.url}
+                    </a>
+                    <br />
+                    <span className="muted">
+                      {linkStatusLabels[url.link_status]} ·{" "}
+                      {availabilityStatusLabels[url.availability]} ·{" "}
+                      {url.last_verified_at
+                        ? `vérifié le ${new Date(url.last_verified_at).toLocaleString("fr-FR")}`
+                        : "jamais vérifié"}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </div>
+      </details>
     </article>
   );
 }

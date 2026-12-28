@@ -7,6 +7,7 @@ import {
   contrastRatio,
   normalizeColor,
 } from "../shared/colors";
+import { travelJobStatusLabels } from "../shared/labels";
 import type { AgentKeyMetadata } from "../worker/auth";
 import { BusinessActionsPanel } from "./BusinessActionsPanel";
 import { StatusBadge } from "./StatusBadge";
@@ -199,11 +200,15 @@ function DestinationForm({
 
   return (
     <form onSubmit={submit} className="card stack-form">
-      <h3>
-        {destination
-          ? `${destination.name} · version ${destination.version}`
-          : "Nouvelle destination"}
-      </h3>
+      <h3>{destination?.name ?? "Nouvelle destination"}</h3>
+      {destination && (
+        <details className="technical-details">
+          <summary>Informations techniques</summary>
+          <p>
+            Version {destination.version} · Identifiant {destination.id}
+          </p>
+        </details>
+      )}
       <div className="form-grid">
         <label>
           Nom
@@ -705,15 +710,20 @@ function TravelSection({
       <div className="card-list">
         {jobs.map((job) => (
           <article key={job.id} className="card compact">
-            <strong>{job.status}</strong>
+            <strong>{travelJobStatusLabels[job.status]}</strong>
             <p>
-              Localisation {job.location_id} · destination {job.destination_id}{" "}
-              v{job.destination_version} · contexte {job.context_key}
-              <br />
               Tentatives : {job.attempts} · {job.last_error ?? "Aucune erreur"}
               <br />
               {new Date(job.updated_at).toLocaleString("fr-FR")}
             </p>
+            <details className="technical-details">
+              <summary>Informations techniques</summary>
+              <p>
+                Localisation {job.location_id} · destination{" "}
+                {job.destination_id} · version {job.destination_version} ·
+                contexte {job.context_key}
+              </p>
+            </details>
           </article>
         ))}
       </div>
@@ -776,8 +786,8 @@ function PrimSection() {
     <div className="stack-form">
       <p className="muted">
         État : {configured ? "clé configurée" : "aucune clé configurée"}. La clé
-        est chiffrée dans D1 et jamais renvoyée par l’API. La saisir à nouveau
-        permet de la remplacer.
+        est chiffrée dans le coffre de l’application et jamais renvoyée par
+        l’API. La saisir à nouveau permet de la remplacer.
       </p>
       {!walkVerified && (
         <p className="warning">

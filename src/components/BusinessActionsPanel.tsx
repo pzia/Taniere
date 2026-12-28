@@ -1,6 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { api, errorMessage } from "../api";
+import {
+  authorLabels,
+  businessActionStatusLabel,
+  businessActionStatusLabels,
+  businessActionTargetLabels,
+} from "../shared/labels";
 import type {
   BusinessAction,
   BusinessActionAudit,
@@ -102,15 +108,19 @@ export function BusinessActionsPanel() {
                     Modifier
                   </button>
                 </div>
-                <p className="muted">
-                  Version {action.version} · cible {action.target} ·{" "}
-                  {action.active ? "active" : "inactive"} · exécuteur{" "}
-                  {action.executor_key ?? "aucun"} ·{" "}
-                  {action.executor_status === "available"
-                    ? "disponible après revue"
-                    : "integration_required"}
-                </p>
-                <pre>{JSON.stringify(action.parameter_schema, null, 2)}</pre>
+                <details className="technical-details">
+                  <summary>Informations techniques</summary>
+                  <p className="muted">
+                    Version {action.version} · cible{" "}
+                    {businessActionTargetLabels[action.target]} ·{" "}
+                    {action.active ? "active" : "inactive"} · exécuteur{" "}
+                    {action.executor_key ?? "aucun"} ·{" "}
+                    {action.executor_status === "available"
+                      ? "disponible après revue"
+                      : "intégration requise"}
+                  </p>
+                  <pre>{JSON.stringify(action.parameter_schema, null, 2)}</pre>
+                </details>
               </article>
             ))}
           </section>
@@ -185,7 +195,7 @@ function ActionForm({
       setNotice(
         action
           ? "Action mise à jour. Les propositions antérieures conserveront leur version."
-          : "Action enregistrée dans D1 et immédiatement visible par le MCP si elle est active.",
+          : "Action enregistrée et immédiatement visible par le MCP si elle est active.",
       );
       if (!action) {
         setForm((state) => ({ ...state, key: "", name: "", description: "" }));
@@ -260,10 +270,10 @@ function ActionForm({
             <option value="property.add_comment" />
           </datalist>
           <small>
-            Vide ou identifiant futur = integration_required, sauf pour l’action
+            Vide ou identifiant futur = intégration requise, sauf pour l’action
             native property.enrich_address dont la clé métier résout
-            l’exécuteur. property.add_comment est aussi allowlisté pour une
-            cible property ; aucune URL ni aucun code n’est accepté.
+            l’exécuteur. property.add_comment est aussi autorisé pour un bien ;
+            aucune URL ni aucun code n’est accepté.
           </small>
         </label>
       </div>
@@ -398,12 +408,11 @@ function ProposalCard({
     <article className="card stack-form">
       <div className="section-header">
         <div>
-          <h4>
-            {proposal.action_key} · version action {proposal.action_version}
-          </h4>
+          <h4>{proposal.action_key}</h4>
           <p>
-            Statut <strong>{proposal.status}</strong> · proposition version{" "}
-            {proposal.version} · par {proposal.proposed_by}
+            Statut{" "}
+            <strong>{businessActionStatusLabels[proposal.status]}</strong> · par{" "}
+            {authorLabels[proposal.proposed_by]}
           </p>
         </div>
         <button type="button" onClick={() => void showAudit()}>
@@ -411,11 +420,19 @@ function ProposalCard({
         </button>
       </div>
       <p>{proposal.justification}</p>
-      <p className="muted">
-        Preuves :{" "}
-        {proposal.evidence.map((item) => item.reference).join(", ") || "aucune"}
-        {" · "}Cibles : {JSON.stringify(proposal.target_versions)}
-      </p>
+      <details className="technical-details">
+        <summary>Informations techniques</summary>
+        <p className="muted">
+          Version de l’action {proposal.action_version} · version de la
+          proposition {proposal.version}
+          <br />
+          Preuves :{" "}
+          {proposal.evidence.map((item) => item.reference).join(", ") ||
+            "aucune"}
+          <br />
+          Cibles : {JSON.stringify(proposal.target_versions)}
+        </p>
+      </details>
       {proposal.status === "proposed" ? (
         <label>
           Paramètres à valider ou modifier
@@ -479,7 +496,7 @@ function ProposalCard({
       </div>
       {proposal.status === "integration_required" && (
         <p className="warning">
-          Intention sans exécuteur allowlisté : aucune exécution ne peut être
+          Intention sans exécuteur autorisé : aucune exécution ne peut être
           simulée. Ajoutez une intégration par une nouvelle version de l’action.
         </p>
       )}
@@ -489,7 +506,8 @@ function ProposalCard({
           <ul>
             {audit.map((entry) => (
               <li key={entry.id}>
-                {entry.created_at} · {entry.author} · {entry.status}
+                {entry.created_at} · {authorLabels[entry.author]} ·{" "}
+                {businessActionStatusLabel(entry.status)}
               </li>
             ))}
           </ul>

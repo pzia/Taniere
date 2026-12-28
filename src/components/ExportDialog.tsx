@@ -1,7 +1,6 @@
 import { useMemo, useState } from "react";
 import { exportProperties } from "../shared/export";
 import type { Property } from "../shared/types";
-import { errorMessage } from "../api";
 import { Modal } from "./Modal";
 
 interface ExportDialogProps {
@@ -9,9 +8,52 @@ interface ExportDialogProps {
   onClose: () => void;
 }
 
+export interface ExportCapabilities {
+  share: boolean;
+  shareFiles: boolean;
+  clipboard: boolean;
+}
+
+export function detectExportCapabilities(
+  browserNavigator: Navigator | undefined,
+): ExportCapabilities {
+  const share = typeof browserNavigator?.share === "function";
+  let shareFiles = false;
+  if (
+    share &&
+    typeof browserNavigator?.canShare === "function" &&
+    typeof File !== "undefined"
+  ) {
+    try {
+      shareFiles = browserNavigator.canShare({
+        files: [
+          new File([""], "biens.txt", { type: "text/plain;charset=utf-8" }),
+        ],
+      });
+    } catch {
+      shareFiles = false;
+    }
+  }
+  return {
+    share,
+    shareFiles,
+    clipboard: typeof browserNavigator?.clipboard?.writeText === "function",
+  };
+}
+
 export function ExportDialog({ properties, onClose }: ExportDialogProps) {
   const text = useMemo(() => exportProperties(properties), [properties]);
   const [message, setMessage] = useState("");
+  const [capabilities] = useState(() =>
+    detectExportCapabilities(
+      typeof navigator === "undefined" ? undefined : navigator,
+    ),
+  );
+  const primaryAction = capabilities.share
+    ? "share"
+    : capabilities.clipboard
+      ? "copy"
+      : "download";
 
   const download = () => {
     const url = URL.createObjectURL(
@@ -26,27 +68,36 @@ export function ExportDialog({ properties, onClose }: ExportDialogProps) {
   };
 
   const copy = async () => {
+    setMessage("");
+    if (!capabilities.clipboard) {
+      setMessage(
+        "Copie automatique indisponible : utilisez le téléchargement du fichier.",
+      );
+      return;
+    }
     try {
       await navigator.clipboard.writeText(text);
       setMessage("Texte copié dans le presse-papiers.");
-    } catch (error) {
-      setMessage(errorMessage(error));
+    } catch {
+      setMessage(
+        "Copie refusée ou indisponible : utilisez le téléchargement du fichier.",
+      );
     }
   };
 
   const share = async () => {
     setMessage("");
-    if (!navigator.share) {
+    if (!capabilities.share) {
       setMessage(
         "Partage natif indisponible : utilisez la copie ou le téléchargement.",
       );
       return;
     }
     try {
-      const file = new File([text], "biens.txt", {
-        type: "text/plain;charset=utf-8",
-      });
-      if (navigator.canShare?.({ files: [file] })) {
+      if (capabilities.shareFiles) {
+        const file = new File([text], "biens.txt", {
+          type: "text/plain;charset=utf-8",
+        });
         await navigator.share({
           title: "Sélection de biens",
           text,
@@ -57,7 +108,9 @@ export function ExportDialog({ properties, onClose }: ExportDialogProps) {
       }
     } catch (error) {
       if (error instanceof DOMException && error.name === "AbortError") return;
-      setMessage("Partage refusé : utilisez la copie ou le téléchargement.");
+      setMessage(
+        "Partage refusé ou indisponible : utilisez la copie ou le téléchargement.",
+      );
     }
   };
 
@@ -68,7 +121,7 @@ export function ExportDialog({ properties, onClose }: ExportDialogProps) {
       className="export-dialog"
     >
       <header className="modal-header">
-        <h2 id="export-title">Prévisualiser et envoyer</h2>
+        <h2 id="export-title">Prévisualiser et exporter</h2>
         <button
           type="button"
           className="icon-button"
@@ -91,13 +144,27 @@ export function ExportDialog({ properties, onClose }: ExportDialogProps) {
           carte.
         </p>
         <div className="button-row">
-          <button type="button" className="primary" onClick={share}>
-            Envoyer vers…
-          </button>
-          <button type="button" onClick={copy}>
+          {capabilities.share && (
+            <button
+              type="button"
+              className={primaryAction === "share" ? "primary" : undefined}
+              onClick={share}
+            >
+              Envoyer vers…
+            </button>
+          )}
+          <button
+            type="button"
+            className={primaryAction === "copy" ? "primary" : undefined}
+            onClick={() => void copy()}
+          >
             Copier
           </button>
-          <button type="button" onClick={download}>
+          <button
+            type="button"
+            className={primaryAction === "download" ? "primary" : undefined}
+            onClick={download}
+          >
             Télécharger biens.txt
           </button>
         </div>

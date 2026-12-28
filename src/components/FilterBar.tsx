@@ -218,11 +218,12 @@ export function FilterBar({
             setValues={setValues}
           />
           <FilterInput
-            label="Salon min (25,01 pour > 25 m²)"
+            label="Salon min (m²)"
             field="min_living_room_m2"
             values={values}
             setValues={setValues}
             step="0.01"
+            help="Minimum inclus : saisissez 25,01 pour exclure exactement 25 m²."
           />
           <FilterInput
             label="Salon max (m²)"
@@ -452,7 +453,7 @@ export function FilterBar({
       </form>
       <div className="saved-filters">
         <label>
-          Filtre sauvegardé
+          Filtre enregistré
           <select
             defaultValue=""
             onChange={(event) => {
@@ -491,7 +492,7 @@ export function FilterBar({
           disabled={busy || !filterName.trim()}
           onClick={save}
         >
-          Sauvegarder dans D1
+          Enregistrer le filtre
         </button>
       </div>
     </details>
@@ -504,12 +505,14 @@ function FilterInput({
   values,
   setValues,
   step = "1",
+  help,
 }: {
   label: string;
   field: NumericKey;
   values: Record<string, string>;
   setValues: React.Dispatch<React.SetStateAction<Record<string, string>>>;
   step?: string;
+  help?: string;
 }) {
   return (
     <label>
@@ -523,6 +526,7 @@ function FilterInput({
           setValues((current) => ({ ...current, [field]: event.target.value }))
         }
       />
+      {help && <small>{help}</small>}
     </label>
   );
 }

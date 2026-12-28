@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { FormEvent } from "react";
 import { api, errorMessage } from "../api";
+import { availabilityStatusLabels, linkStatusLabels } from "../shared/labels";
 import type {
   AvailabilityStatus,
   BedroomStatus,
@@ -136,8 +137,9 @@ export function ListingPanel({ property, onChanged }: ListingPanelProps) {
                   {url.url}
                 </a>
                 <p>
-                  État : <strong>{url.link_status}</strong> · Disponibilité :{" "}
-                  <strong>{url.availability}</strong>
+                  État : <strong>{linkStatusLabels[url.link_status]}</strong> ·
+                  Disponibilité :{" "}
+                  <strong>{availabilityStatusLabels[url.availability]}</strong>
                   <br />
                   Dernière vérification :{" "}
                   {url.last_verified_at
@@ -159,11 +161,13 @@ export function ListingPanel({ property, onChanged }: ListingPanelProps) {
                         }))
                       }
                     >
-                      <option value="unknown">Inconnu</option>
-                      <option value="active">Actif</option>
-                      <option value="broken">Cassé</option>
-                      <option value="expired">Expiré</option>
-                      <option value="redirected">Redirigé</option>
+                      {(Object.keys(linkStatusLabels) as LinkStatus[]).map(
+                        (value) => (
+                          <option key={value} value={value}>
+                            {linkStatusLabels[value]}
+                          </option>
+                        ),
+                      )}
                     </select>
                   </label>
                   <label>
@@ -181,10 +185,15 @@ export function ListingPanel({ property, onChanged }: ListingPanelProps) {
                         }))
                       }
                     >
-                      <option value="unknown">Inconnue</option>
-                      <option value="available">Disponible</option>
-                      <option value="unavailable">Indisponible</option>
-                      <option value="archived">Archivée</option>
+                      {(
+                        Object.keys(
+                          availabilityStatusLabels,
+                        ) as AvailabilityStatus[]
+                      ).map((value) => (
+                        <option key={value} value={value}>
+                          {availabilityStatusLabels[value]}
+                        </option>
+                      ))}
                     </select>
                   </label>
                   <button
@@ -200,7 +209,8 @@ export function ListingPanel({ property, onChanged }: ListingPanelProps) {
           })}
           {property.urls.length === 0 && (
             <p>
-              Ajoutez une URL dans l’onglet Général pour commencer le suivi.
+              Ajoutez une URL dans les détails techniques pour commencer le
+              suivi.
             </p>
           )}
         </div>

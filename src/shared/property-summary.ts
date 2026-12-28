@@ -1,4 +1,4 @@
-import type { Property } from "./types";
+import type { Property, TravelDestination } from "./types";
 
 export function bedroomStatusLabel(
   status: Property["bedrooms_status"],
@@ -44,4 +44,44 @@ export function syntheticDescription(property: Property): string {
   if (property.living_room_m2 !== null)
     facts.push(`salon ${property.living_room_m2.toLocaleString("fr-FR")} m²`);
   return `${facts.join(" · ")}. ${shortDescription(property.description)}`;
+}
+
+export function pricePerSquareMeter(
+  property: Pick<Property, "price_eur" | "surface_m2">,
+): string {
+  if (property.surface_m2 <= 0) return "Prix au m² indisponible";
+  return `${Math.round(property.price_eur / property.surface_m2).toLocaleString("fr-FR")} €/m²`;
+}
+
+export function travelSummary(travel: TravelDestination): string {
+  const duration =
+    travel.duration_seconds === null
+      ? "Temps indisponible"
+      : `${travel.approximate ? "≈ " : ""}${Math.round(travel.duration_seconds / 60)} min`;
+  const mode = travel.best_mode
+    ? travel.best_mode === "walk"
+      ? "marche"
+      : "transports en commun"
+    : null;
+  const threshold = travel.included
+    ? travel.max_seconds === null
+      ? "seuil non renseigné"
+      : travel.duration_seconds === null || travel.threshold_passed === null
+        ? `seuil strict < ${travel.max_seconds / 60} min non évaluable`
+        : `seuil strict < ${travel.max_seconds / 60} min : ${travel.threshold_passed ? "respecté" : "non respecté"}`
+    : "non filtré";
+  const uncertainty = travel.approximate
+    ? travel.uncertainty_radius_m === null
+      ? "incertitude à préciser"
+      : `± ${travel.uncertainty_radius_m} m`
+    : null;
+  return [
+    duration,
+    mode,
+    threshold,
+    travel.partial ? "résultat partiel" : null,
+    uncertainty,
+  ]
+    .filter((value) => value !== null)
+    .join(" · ");
 }
