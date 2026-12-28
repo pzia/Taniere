@@ -507,7 +507,7 @@ Le guide est une instruction de confiance rédigée par le serveur. Les biens, a
 ### Mot de passe et session
 
 - Aucun mot de passe par défaut.
-- PBKDF2-HMAC-SHA-256 avec sel aléatoire, 600 000 iterations et comparaison à temps constant, après mesure du coût CPU dans Workers. ([OWASP Password Storage](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html))
+- PBKDF2-HMAC-SHA-256 avec sel aléatoire, 100 000 iterations et comparaison à temps constant. Ce coût respecte le plafond de 100 000 iterations de l’API Web Crypto dans Cloudflare Workers ; toute valeur supérieure est refusée explicitement. ([OWASP Password Storage](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html))
 - Jeton de session aléatoire dont seul le hash est stocké.
 - Cookie `__Host-immo_session` avec `Secure`, `HttpOnly`, `SameSite=Strict` et `Path=/`.
 - Vérification de `Origin` et jeton CSRF sur les mutations. SameSite ne remplace pas la protection anti-CSRF. ([OWASP Session Management](https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html))

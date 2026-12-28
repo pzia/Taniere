@@ -43,6 +43,8 @@ function decodeBase64Url(value: string): Uint8Array {
   return Uint8Array.from(binary, (character) => character.charCodeAt(0));
 }
 
+export const PASSWORD_HASH_ITERATIONS = 100_000;
+
 export async function hashPassword(password: string): Promise<string> {
   const salt = crypto.getRandomValues(new Uint8Array(16));
   const key = await crypto.subtle.importKey(
@@ -54,12 +56,17 @@ export async function hashPassword(password: string): Promise<string> {
   );
   const hash = new Uint8Array(
     await crypto.subtle.deriveBits(
-      { name: "PBKDF2", hash: "SHA-256", salt, iterations: 600_000 },
+      {
+        name: "PBKDF2",
+        hash: "SHA-256",
+        salt,
+        iterations: PASSWORD_HASH_ITERATIONS,
+      },
       key,
       256,
     ),
   );
-  return `pbkdf2_sha256$600000$${encodeBase64Url(salt)}$${encodeBase64Url(hash)}`;
+  return `pbkdf2_sha256$${PASSWORD_HASH_ITERATIONS}$${encodeBase64Url(salt)}$${encodeBase64Url(hash)}`;
 }
 
 function constantTimeEqual(left: Uint8Array, right: Uint8Array): boolean {
@@ -141,9 +148,12 @@ export class AuthService {
   ): Promise<boolean> {
     const [algorithm, iterationsText, saltText, expectedText, ...rest] =
       encoded.split("$");
+    const iterations = Number(iterationsText);
     if (
       algorithm !== "pbkdf2_sha256" ||
-      iterationsText !== "600000" ||
+      !/^[1-9]\d*$/.test(iterationsText ?? "") ||
+      !Number.isSafeInteger(iterations) ||
+      iterations > PASSWORD_HASH_ITERATIONS ||
       !saltText ||
       !expectedText ||
       rest.length > 0
@@ -151,7 +161,7 @@ export class AuthService {
       throw new DomainError(
         503,
         "auth_not_configured",
-        "Format du hash de mot de passe invalide",
+        "Format du hash de mot de passe invalide ou coût PBKDF2 non supporté",
       );
     }
     const key = await crypto.subtle.importKey(
@@ -165,7 +175,7 @@ export class AuthService {
     const expected = decodeBase64Url(expectedText);
     const derived = new Uint8Array(
       await crypto.subtle.deriveBits(
-        { name: "PBKDF2", hash: "SHA-256", salt, iterations: 600_000 },
+        { name: "PBKDF2", hash: "SHA-256", salt, iterations },
         key,
         expected.length * 8,
       ),

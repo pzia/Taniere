@@ -19,11 +19,11 @@ async function passwordHash(password: string): Promise<string> {
     ["deriveBits"],
   );
   const hash = await crypto.subtle.deriveBits(
-    { name: "PBKDF2", hash: "SHA-256", salt, iterations: 600_000 },
+    { name: "PBKDF2", hash: "SHA-256", salt, iterations: 100_000 },
     key,
     256,
   );
-  return `pbkdf2_sha256$600000$${Buffer.from(salt).toString("base64url")}$${Buffer.from(hash).toString("base64url")}`;
+  return `pbkdf2_sha256$100000$${Buffer.from(salt).toString("base64url")}$${Buffer.from(hash).toString("base64url")}`;
 }
 
 beforeEach(async () => {
@@ -116,11 +116,22 @@ describe("session utilisateur", () => {
     await expect(auth.requireCsrf(mutation, session)).resolves.toBeUndefined();
   });
 
-  it("conserve la compatibilité avec le hash d’environnement existant", async () => {
+  it("accepte le hash d’environnement configuré", async () => {
     await expect(auth.isSetupRequired()).resolves.toBe(false);
     await expect(
       auth.login(loginRequest("mot-de-passe-test"), "mot-de-passe-test"),
     ).resolves.toMatchObject({ csrfToken: expect.any(String) });
+  });
+
+  it("refuse un coût PBKDF2 supérieur au plafond Workers", async () => {
+    env.AUTH_PASSWORD_HASH = (await passwordHash("mot-de-passe-test")).replace(
+      "$100000$",
+      "$100001$",
+    );
+    auth = new AuthService(database.db, env);
+    await expect(
+      auth.verifyPassword("mot-de-passe-test"),
+    ).rejects.toMatchObject({ status: 503, code: "auth_not_configured" });
   });
 
   it("limite la rotation à deux secrets actifs et révoque l’ancien", async () => {
@@ -173,7 +184,7 @@ describe("initialisation du compte unique", () => {
     const stored = await database.db
       .prepare("SELECT password_hash FROM user_credentials WHERE id = 1")
       .first<{ password_hash: string }>();
-    expect(stored?.password_hash).toMatch(/^pbkdf2_sha256\$600000\$/);
+    expect(stored?.password_hash).toMatch(/^pbkdf2_sha256\$100000\$/);
     expect(stored?.password_hash).not.toContain(password);
     await expect(
       auth.setup(setupRequest(password), password, password),

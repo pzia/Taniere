@@ -82,7 +82,7 @@ Le smoke initial est volontairement public : il vérifie la SPA et `/api/auth/st
 2. ouvrir `Configuration > Clé PRIM` et saisir la clé API ;
 3. pour MCP, ouvrir `Configuration > Accès MCP` et copier immédiatement le secret affiché une seule fois dans le connecteur.
 
-Le hash PBKDF2 du compte est dans D1. La clé PRIM est chiffrée AES-GCM avec un IV aléatoire et `CREDENTIALS_KEK`, stocké comme secret Worker et uniquement dans les fichiers locaux ci-dessus. Les routes de statut renvoient seulement `configured` et `walkVerified`, jamais la clé.
+Le hash PBKDF2 du compte est dans D1 avec 100 000 iterations, afin de respecter le plafond natif de Cloudflare Workers. Les hash déclarant un coût supérieur sont refusés avec une erreur de configuration explicite. La clé PRIM est chiffrée AES-GCM avec un IV aléatoire et `CREDENTIALS_KEK`, stocké comme secret Worker et uniquement dans les fichiers locaux ci-dessus. Les routes de statut renvoient seulement `configured` et `walkVerified`, jamais la clé.
 
 `PRIM_WALK_VERIFIED` reste `false` jusqu’à validation de vrais appels PRIM de marche exclusive.
 
