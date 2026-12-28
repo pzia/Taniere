@@ -1,0 +1,899 @@
+import { useCallback, useEffect, useState } from "react";
+import type { FormEvent } from "react";
+import { api, errorMessage } from "../api";
+import type { AgentKeyMetadata } from "../worker/auth";
+import type {
+  Destination,
+  GeocodeResult,
+  MetadataDefinition,
+  MetadataType,
+  Status,
+  TravelJob,
+} from "../shared/types";
+
+interface SettingsPanelProps {
+  statuses: Status[];
+  definitions: MetadataDefinition[];
+  destinations: Destination[];
+  jobs: TravelJob[];
+  onReferenceChanged: () => void | Promise<void>;
+  onClose: () => void;
+}
+
+type SettingsTab =
+  "destinations" | "statuses" | "metadata" | "travel" | "prim" | "access";
+
+export function SettingsPanel({
+  statuses,
+  definitions,
+  destinations,
+  jobs,
+  onReferenceChanged,
+  onClose,
+}: SettingsPanelProps) {
+  const [tab, setTab] = useState<SettingsTab>("destinations");
+  return (
+    <section className="settings-panel">
+      <header className="section-header">
+        <div>
+          <h2>Configuration</h2>
+          <p className="muted">
+            Administration mono-utilisateur, sans secret dans le stockage
+            navigateur.
+          </p>
+        </div>
+        <button type="button" onClick={onClose}>
+          Retour aux biens
+        </button>
+      </header>
+      <nav className="tabs" aria-label="Configuration">
+        <button
+          type="button"
+          className={tab === "destinations" ? "active" : ""}
+          onClick={() => setTab("destinations")}
+        >
+          Destinations
+        </button>
+        <button
+          type="button"
+          className={tab === "statuses" ? "active" : ""}
+          onClick={() => setTab("statuses")}
+        >
+          Statuts
+        </button>
+        <button
+          type="button"
+          className={tab === "metadata" ? "active" : ""}
+          onClick={() => setTab("metadata")}
+        >
+          Métadonnées
+        </button>
+        <button
+          type="button"
+          className={tab === "travel" ? "active" : ""}
+          onClick={() => setTab("travel")}
+        >
+          Trajets
+        </button>
+        <button
+          type="button"
+          className={tab === "prim" ? "active" : ""}
+          onClick={() => setTab("prim")}
+        >
+          Clé PRIM
+        </button>
+        <button
+          type="button"
+          className={tab === "access" ? "active" : ""}
+          onClick={() => setTab("access")}
+        >
+          Accès MCP
+        </button>
+      </nav>
+      {tab === "destinations" && (
+        <DestinationsSection
+          destinations={destinations}
+          onChanged={onReferenceChanged}
+        />
+      )}
+      {tab === "statuses" && (
+        <StatusesSection statuses={statuses} onChanged={onReferenceChanged} />
+      )}
+      {tab === "metadata" && (
+        <DefinitionsSection
+          definitions={definitions}
+          onChanged={onReferenceChanged}
+        />
+      )}
+      {tab === "travel" && (
+        <TravelSection jobs={jobs} onChanged={onReferenceChanged} />
+      )}
+      {tab === "prim" && <PrimSection />}
+      {tab === "access" && <AccessSection />}
+    </section>
+  );
+}
+
+function DestinationsSection({
+  destinations,
+  onChanged,
+}: {
+  destinations: Destination[];
+  onChanged: () => void | Promise<void>;
+}) {
+  return (
+    <div className="stack-form">
+      <DestinationForm key="new" onChanged={onChanged} />
+      <div className="card-list">
+        {destinations.map((destination) => (
+          <DestinationForm
+            key={`${destination.id}-${destination.version}`}
+            destination={destination}
+            onChanged={onChanged}
+          />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function DestinationForm({
+  destination,
+  onChanged,
+}: {
+  destination?: Destination;
+  onChanged: () => void | Promise<void>;
+}) {
+  const [form, setForm] = useState({
+    name: destination?.name ?? "",
+    address_label: destination?.address_label ?? "",
+    latitude: destination?.latitude?.toString() ?? "",
+    longitude: destination?.longitude?.toString() ?? "",
+    active: destination?.active ?? true,
+  });
+  const [results, setResults] = useState<GeocodeResult[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  const geocode = async () => {
+    setBusy(true);
+    setError("");
+    try {
+      const response = await api<{ results: GeocodeResult[] }>(
+        `/api/geocode/search?q=${encodeURIComponent(form.address_label)}`,
+      );
+      setResults(response.results);
+    } catch (caught) {
+      setError(errorMessage(caught));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
+    setBusy(true);
+    setError("");
+    try {
+      await api(
+        destination
+          ? `/api/destinations/${destination.id}`
+          : "/api/destinations",
+        {
+          method: destination ? "PATCH" : "POST",
+          body: {
+            ...(destination ? { version: destination.version } : {}),
+            name: form.name,
+            address_label: form.address_label,
+            latitude: form.latitude === "" ? null : Number(form.latitude),
+            longitude: form.longitude === "" ? null : Number(form.longitude),
+            active: form.active,
+          },
+        },
+      );
+      await onChanged();
+    } catch (caught) {
+      setError(errorMessage(caught));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <form onSubmit={submit} className="card stack-form">
+      <h3>
+        {destination
+          ? `${destination.name} · version ${destination.version}`
+          : "Nouvelle destination"}
+      </h3>
+      <div className="form-grid">
+        <label>
+          Nom
+          <input
+            required
+            maxLength={80}
+            value={form.name}
+            onChange={(event) =>
+              setForm((state) => ({ ...state, name: event.target.value }))
+            }
+            placeholder="Collège de Paul"
+          />
+        </label>
+        <label>
+          Adresse
+          <input
+            required
+            maxLength={500}
+            value={form.address_label}
+            onChange={(event) =>
+              setForm((state) => ({
+                ...state,
+                address_label: event.target.value,
+              }))
+            }
+          />
+        </label>
+        <label>
+          Latitude
+          <input
+            type="number"
+            step="any"
+            min="-90"
+            max="90"
+            value={form.latitude}
+            onChange={(event) =>
+              setForm((state) => ({ ...state, latitude: event.target.value }))
+            }
+          />
+        </label>
+        <label>
+          Longitude
+          <input
+            type="number"
+            step="any"
+            min="-180"
+            max="180"
+            value={form.longitude}
+            onChange={(event) =>
+              setForm((state) => ({ ...state, longitude: event.target.value }))
+            }
+          />
+        </label>
+        <label className="checkbox">
+          <input
+            type="checkbox"
+            checked={form.active}
+            onChange={(event) =>
+              setForm((state) => ({ ...state, active: event.target.checked }))
+            }
+          />{" "}
+          Active
+        </label>
+      </div>
+      <div className="button-row">
+        <button
+          type="button"
+          disabled={busy || form.address_label.trim().length < 3}
+          onClick={geocode}
+        >
+          Géocoder avec PRIM
+        </button>
+        <button type="submit" className="primary" disabled={busy}>
+          {destination ? "Enregistrer" : "Créer"}
+        </button>
+      </div>
+      {results.map((result) => (
+        <button
+          type="button"
+          className="card compact text-left"
+          key={result.id}
+          onClick={() =>
+            setForm((state) => ({
+              ...state,
+              address_label: result.label,
+              latitude: result.latitude.toString(),
+              longitude: result.longitude.toString(),
+            }))
+          }
+        >
+          {result.label} · {result.latitude.toFixed(5)},{" "}
+          {result.longitude.toFixed(5)}
+        </button>
+      ))}
+      {error && (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      )}
+    </form>
+  );
+}
+
+function StatusesSection({
+  statuses,
+  onChanged,
+}: {
+  statuses: Status[];
+  onChanged: () => void | Promise<void>;
+}) {
+  return (
+    <div className="stack-form">
+      <StatusForm onChanged={onChanged} />
+      {statuses.map((status) => (
+        <StatusForm key={status.code} status={status} onChanged={onChanged} />
+      ))}
+    </div>
+  );
+}
+
+function StatusForm({
+  status,
+  onChanged,
+}: {
+  status?: Status;
+  onChanged: () => void | Promise<void>;
+}) {
+  const [form, setForm] = useState({
+    code: status?.code ?? "",
+    label: status?.label ?? "",
+    color: status?.color ?? "#177245",
+    sort_order: status?.sort_order.toString() ?? "10",
+    is_candidate: status?.is_candidate ?? true,
+    active: status?.active ?? true,
+  });
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
+    setBusy(true);
+    setError("");
+    try {
+      await api(status ? `/api/statuses/${status.code}` : "/api/statuses", {
+        method: status ? "PATCH" : "POST",
+        body: { ...form, sort_order: Number(form.sort_order) },
+      });
+      await onChanged();
+    } catch (caught) {
+      setError(errorMessage(caught));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <form onSubmit={submit} className="card stack-form">
+      <div className="form-grid">
+        <label>
+          Code
+          <input
+            required
+            disabled={Boolean(status)}
+            pattern="[a-z][a-z0-9_]*"
+            value={form.code}
+            onChange={(event) =>
+              setForm((state) => ({ ...state, code: event.target.value }))
+            }
+          />
+        </label>
+        <label>
+          Libellé
+          <input
+            required
+            maxLength={80}
+            value={form.label}
+            onChange={(event) =>
+              setForm((state) => ({ ...state, label: event.target.value }))
+            }
+          />
+        </label>
+        <label>
+          Couleur
+          <input
+            type="color"
+            value={form.color}
+            onChange={(event) =>
+              setForm((state) => ({ ...state, color: event.target.value }))
+            }
+          />
+        </label>
+        <label>
+          Ordre
+          <input
+            type="number"
+            min="0"
+            value={form.sort_order}
+            onChange={(event) =>
+              setForm((state) => ({ ...state, sort_order: event.target.value }))
+            }
+          />
+        </label>
+        <label className="checkbox">
+          <input
+            type="checkbox"
+            checked={form.is_candidate}
+            onChange={(event) =>
+              setForm((state) => ({
+                ...state,
+                is_candidate: event.target.checked,
+              }))
+            }
+          />{" "}
+          Candidat à l’achat
+        </label>
+        <label className="checkbox">
+          <input
+            type="checkbox"
+            checked={form.active}
+            onChange={(event) =>
+              setForm((state) => ({ ...state, active: event.target.checked }))
+            }
+          />{" "}
+          Actif pour les nouveaux biens
+        </label>
+      </div>
+      <button type="submit" className="primary" disabled={busy}>
+        {status ? "Enregistrer le statut" : "Créer le statut"}
+      </button>
+      {error && (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      )}
+    </form>
+  );
+}
+
+function DefinitionsSection({
+  definitions,
+  onChanged,
+}: {
+  definitions: MetadataDefinition[];
+  onChanged: () => void | Promise<void>;
+}) {
+  return (
+    <div className="stack-form">
+      <DefinitionForm onChanged={onChanged} />
+      {definitions.map((definition) => (
+        <DefinitionForm
+          key={`${definition.key}-${definition.updated_at}`}
+          definition={definition}
+          onChanged={onChanged}
+        />
+      ))}
+    </div>
+  );
+}
+
+function DefinitionForm({
+  definition,
+  onChanged,
+}: {
+  definition?: MetadataDefinition;
+  onChanged: () => void | Promise<void>;
+}) {
+  const [form, setForm] = useState({
+    key: definition?.key ?? "",
+    value_type: definition?.value_type ?? ("text" as MetadataType),
+    unit: definition?.unit ?? "",
+    filterable: definition?.filterable ?? false,
+    state: definition?.state ?? ("active" as MetadataDefinition["state"]),
+    enum_values: definition?.enum_values?.join(", ") ?? "",
+  });
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
+    setBusy(true);
+    setError("");
+    try {
+      await api(
+        definition
+          ? `/api/metadata-definitions/${encodeURIComponent(definition.key)}`
+          : "/api/metadata-definitions",
+        {
+          method: definition ? "PATCH" : "POST",
+          body: {
+            key: form.key,
+            value_type: form.value_type,
+            unit: form.unit || null,
+            filterable: form.filterable,
+            state: form.state,
+            enum_values:
+              form.value_type === "enum"
+                ? form.enum_values
+                    .split(",")
+                    .map((value) => value.trim())
+                    .filter(Boolean)
+                : null,
+          },
+        },
+      );
+      await onChanged();
+    } catch (caught) {
+      setError(errorMessage(caught));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <form onSubmit={submit} className="card stack-form">
+      <div className="form-grid">
+        <label>
+          Clé
+          <input
+            required
+            disabled={Boolean(definition)}
+            pattern="[a-z][a-z0-9_]*\.[a-z][a-z0-9_]*"
+            value={form.key}
+            onChange={(event) =>
+              setForm((state) => ({ ...state, key: event.target.value }))
+            }
+            placeholder="domaine.champ"
+          />
+        </label>
+        <label>
+          Type
+          <select
+            value={form.value_type}
+            onChange={(event) =>
+              setForm((state) => ({
+                ...state,
+                value_type: event.target.value as MetadataType,
+              }))
+            }
+          >
+            <option value="text">Texte</option>
+            <option value="number">Nombre</option>
+            <option value="boolean">Booléen</option>
+            <option value="date">Date</option>
+            <option value="enum">Énumération</option>
+          </select>
+        </label>
+        <label>
+          Unité
+          <input
+            maxLength={40}
+            value={form.unit}
+            onChange={(event) =>
+              setForm((state) => ({ ...state, unit: event.target.value }))
+            }
+          />
+        </label>
+        <label>
+          État
+          <select
+            value={form.state}
+            onChange={(event) =>
+              setForm((state) => ({
+                ...state,
+                state: event.target.value as MetadataDefinition["state"],
+              }))
+            }
+          >
+            <option value="proposed">Proposée</option>
+            <option value="active">Active</option>
+            <option value="rejected">Rejetée</option>
+          </select>
+        </label>
+        <label className="checkbox">
+          <input
+            type="checkbox"
+            checked={form.filterable}
+            onChange={(event) =>
+              setForm((state) => ({
+                ...state,
+                filterable: event.target.checked,
+              }))
+            }
+          />{" "}
+          Filtrable exactement
+        </label>
+        {form.value_type === "enum" && (
+          <label className="full-field">
+            Valeurs séparées par des virgules
+            <input
+              required
+              value={form.enum_values}
+              onChange={(event) =>
+                setForm((state) => ({
+                  ...state,
+                  enum_values: event.target.value,
+                }))
+              }
+            />
+          </label>
+        )}
+      </div>
+      <button type="submit" className="primary" disabled={busy}>
+        {definition ? "Enregistrer / valider / rejeter" : "Créer la définition"}
+      </button>
+      {error && (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      )}
+    </form>
+  );
+}
+
+function TravelSection({
+  jobs,
+  onChanged,
+}: {
+  jobs: TravelJob[];
+  onChanged: () => void | Promise<void>;
+}) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const recompute = async () => {
+    setBusy(true);
+    setError("");
+    try {
+      await api("/api/travel-times/recompute", {
+        method: "POST",
+        body: { context_key: "default" },
+      });
+      await onChanged();
+    } catch (caught) {
+      setError(errorMessage(caught));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="stack-form">
+      <button
+        type="button"
+        className="primary"
+        disabled={busy}
+        onClick={recompute}
+      >
+        Recalculer les temps courants
+      </button>
+      <p className="muted">
+        Marche et transport sont tentés séparément. Tant que les paramètres
+        piétons PRIM ne sont pas validés, la marche reste explicitement
+        indisponible.
+      </p>
+      <div className="card-list">
+        {jobs.map((job) => (
+          <article key={job.id} className="card compact">
+            <strong>{job.status}</strong>
+            <p>
+              Localisation {job.location_id} · destination {job.destination_id}{" "}
+              v{job.destination_version} · contexte {job.context_key}
+              <br />
+              Tentatives : {job.attempts} · {job.last_error ?? "Aucune erreur"}
+              <br />
+              {new Date(job.updated_at).toLocaleString("fr-FR")}
+            </p>
+          </article>
+        ))}
+      </div>
+      {error && (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
+
+function PrimSection() {
+  const [configured, setConfigured] = useState(false);
+  const [walkVerified, setWalkVerified] = useState(false);
+  const [apiKey, setApiKey] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+
+  const load = useCallback(async () => {
+    try {
+      const result = await api<{ configured: boolean; walkVerified: boolean }>(
+        "/api/integrations/prim",
+      );
+      setConfigured(result.configured);
+      setWalkVerified(result.walkVerified);
+    } catch (caught) {
+      setError(errorMessage(caught));
+    }
+  }, []);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
+    setBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      await api("/api/integrations/prim", {
+        method: "POST",
+        body: { apiKey },
+      });
+      setApiKey("");
+      setConfigured(true);
+      setNotice(
+        "Clé PRIM chiffrée et enregistrée. Elle ne sera plus affichée.",
+      );
+    } catch (caught) {
+      setError(errorMessage(caught));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="stack-form">
+      <p className="muted">
+        État : {configured ? "clé configurée" : "aucune clé configurée"}. La clé
+        est chiffrée dans D1 et jamais renvoyée par l’API. La saisir à nouveau
+        permet de la remplacer.
+      </p>
+      {!walkVerified && (
+        <p className="warning">
+          Les temps de marche PRIM restent désactivés tant que leurs paramètres
+          n’ont pas été validés avec de vraies réponses PRIM.
+        </p>
+      )}
+      <form onSubmit={submit} className="stack-form">
+        <label>
+          {configured ? "Remplacer la clé API PRIM" : "Clé API PRIM"}
+          <input
+            type="password"
+            required
+            maxLength={500}
+            autoComplete="off"
+            value={apiKey}
+            onChange={(event) => setApiKey(event.target.value)}
+          />
+        </label>
+        <button
+          type="submit"
+          className="primary"
+          disabled={busy || !apiKey.trim()}
+        >
+          Chiffrer et enregistrer
+        </button>
+      </form>
+      {notice && (
+        <p className="notice" role="status">
+          {notice}
+        </p>
+      )}
+      {error && (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
+
+function AccessSection() {
+  const [keys, setKeys] = useState<AgentKeyMetadata[]>([]);
+  const [label, setLabel] = useState("");
+  const [oneTimeSecret, setOneTimeSecret] = useState("");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  const load = useCallback(async () => {
+    try {
+      const result = await api<{ keys: AgentKeyMetadata[] }>("/api/agent-keys");
+      setKeys(result.keys);
+    } catch (caught) {
+      setError(errorMessage(caught));
+    }
+  }, []);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const create = async (event: FormEvent) => {
+    event.preventDefault();
+    setBusy(true);
+    setError("");
+    try {
+      const result = await api<{ secret: string; key: AgentKeyMetadata }>(
+        "/api/agent-keys",
+        { method: "POST", body: { label } },
+      );
+      setOneTimeSecret(result.secret);
+      setLabel("");
+      await load();
+    } catch (caught) {
+      setError(errorMessage(caught));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const revoke = async (keyLabel: string) => {
+    setBusy(true);
+    setError("");
+    try {
+      await api("/api/agent-keys/revoke", {
+        method: "POST",
+        body: { label: keyLabel },
+      });
+      await load();
+    } catch (caught) {
+      setError(errorMessage(caught));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="stack-form">
+      <p className="warning">
+        Rotation manuelle requise. Deux secrets actifs maximum. Copiez le secret
+        dans le connecteur Vibe maintenant : seul son hash SHA-256 est stocké.
+      </p>
+      <form onSubmit={create} className="button-row">
+        <label className="grow">
+          Libellé du nouveau secret
+          <input
+            required
+            maxLength={80}
+            value={label}
+            onChange={(event) => setLabel(event.target.value)}
+          />
+        </label>
+        <button type="submit" className="primary" disabled={busy}>
+          Générer une fois
+        </button>
+      </form>
+      {oneTimeSecret && (
+        <label>
+          Secret affiché une seule fois
+          <textarea
+            readOnly
+            rows={3}
+            value={oneTimeSecret}
+            onFocus={(event) => event.target.select()}
+          />
+        </label>
+      )}
+      <div className="card-list">
+        {keys.map((key) => (
+          <article
+            key={`${key.label}-${key.created_at}`}
+            className="card compact"
+          >
+            <strong>{key.label}</strong>
+            <p>
+              Créé : {new Date(key.created_at).toLocaleString("fr-FR")}
+              <br />
+              Dernière utilisation :{" "}
+              {key.last_used_at
+                ? new Date(key.last_used_at).toLocaleString("fr-FR")
+                : "jamais"}
+              <br />
+              Révoqué :{" "}
+              {key.revoked_at
+                ? new Date(key.revoked_at).toLocaleString("fr-FR")
+                : "non"}
+            </p>
+            {!key.revoked_at && (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => revoke(key.label)}
+              >
+                Révoquer
+              </button>
+            )}
+          </article>
+        ))}
+      </div>
+      {error && (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}

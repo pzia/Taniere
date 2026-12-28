@@ -1,0 +1,144 @@
+# Bootstrap et déploiement depuis le poste utilisateur
+
+L’addendum 2026-12-28, section 5, prévaut sur l’ancien déploiement GitHub Actions de la spécification initiale. La CI GitHub reste en lecture seule. Les ressources Cloudflare sont créées et administrées par des scripts exécutés sur votre poste, avec votre session Wrangler ; aucun token n’est demandé à Vibe.
+
+## 1. Prérequis
+
+- Node.js 22.12 ou supérieur et npm ;
+- Git ;
+- GitHub CLI `gh` authentifié avec accès à `pzia/Taniere` ;
+- un compte Cloudflare autorisé à créer D1, Queues, R2 et Workers ;
+- un navigateur pour le SSO Wrangler.
+
+Les ressources peuvent être payantes. Le script affiche le compte sélectionné et demande de taper `oui` avant leur création/réutilisation, puis une seconde fois avant la production.
+
+## 2. Bootstrap initial
+
+Depuis le dossier parent dans lequel le projet doit être créé :
+
+```bash
+gh api repos/pzia/Taniere/contents/bootstrap.mjs \
+  -H "Accept: application/vnd.github.raw+json" > bootstrap.mjs
+node bootstrap.mjs
+```
+
+Le bootstrap :
+
+1. clone `pzia/Taniere` dans `./Taniere` avec `gh`, ou avec Git si `gh` est absent ;
+2. vérifie que la copie est sur `main`, que son origine est bien `pzia/Taniere` et que son arbre est propre ;
+3. exécute `npm ci`, le format, le lint, le typage, la documentation, les migrations statiques, tous les tests, l’audit npm et le build ;
+4. réutilise la session Wrangler ou ouvre `wrangler login` ;
+5. sélectionne le compte Cloudflare, automatiquement s’il est unique, sinon par numéro ou avec `--account-id <id>` ;
+6. crée ou réutilise les ressources après confirmation ;
+7. génère `wrangler.local.jsonc` sans modifier `wrangler.jsonc` ;
+8. sauvegarde et migre D1, déploie la préproduction, configure le coffre et exécute un smoke public ;
+9. après une confirmation explicite, recommence en production.
+
+Alternative sans télécharger le wrapper :
+
+```bash
+gh repo clone pzia/Taniere ./Taniere -- --depth 1
+cd Taniere
+npm run bootstrap
+```
+
+Le script est reprise-safe : les identifiants déjà mémorisés sont réutilisés et les ressources existantes sont recherchées par nom. Un dossier `./Taniere` déjà présent doit être une copie authentique de `pzia/Taniere`.
+
+### Ressources gérées
+
+| Environnement | D1                   | File / DLQ                                                    | Worker               | Bucket R2 privé             |
+| ------------- | -------------------- | ------------------------------------------------------------- | -------------------- | --------------------------- |
+| Préproduction | `taniere-preprod`    | `taniere-preprod-travel` / `taniere-preprod-travel-dlq`       | `taniere-preprod`    | `taniere-preprod-backup`    |
+| Production    | `taniere-production` | `taniere-production-travel` / `taniere-production-travel-dlq` | `taniere-production` | `taniere-production-backup` |
+
+Les buckets sont créés sans accès public. La rétention de 30 jours, les alertes et un éventuel domaine personnalisé restent à configurer dans Cloudflare.
+
+## 3. Fichiers locaux à préserver
+
+Tous ces chemins sont ignorés par Git :
+
+| Chemin                                   | Contenu                                                  | Protection        |
+| ---------------------------------------- | -------------------------------------------------------- | ----------------- |
+| `.cloudflare/state.json`                 | Compte, identifiants D1, noms de ressources et URL       | mode 600          |
+| `.cloudflare/preprod-credentials-key`    | Clé AES du coffre de préproduction                       | mode 600, secrète |
+| `.cloudflare/production-credentials-key` | Clé AES du coffre de production                          | mode 600, secrète |
+| `wrangler.local.jsonc`                   | Configuration générée avec le compte et les vrais IDs D1 | mode 600          |
+| `.env.deploy`                            | Facultatif : identifiants de smoke authentifié           | mode 600, secret  |
+
+Conserver `.cloudflare/` dans une sauvegarde privée. Les identifiants d’état ne suffisent pas à déchiffrer une clé PRIM si les deux fichiers de coffre sont perdus.
+
+## 4. Première connexion et secrets applicatifs
+
+Le smoke initial est volontairement public : il vérifie la SPA et `/api/auth/status`, sans créer de compte. Ouvrir l’URL affichée à la fin du bootstrap :
+
+1. créer le mot de passe unique avec confirmation, entre 12 et 200 caractères ;
+2. ouvrir `Configuration > Clé PRIM` et saisir la clé API ;
+3. pour MCP, ouvrir `Configuration > Accès MCP` et copier immédiatement le secret affiché une seule fois dans le connecteur.
+
+Le hash PBKDF2 du compte est dans D1. La clé PRIM est chiffrée AES-GCM avec un IV aléatoire et `CREDENTIALS_KEK`, stocké comme secret Worker et uniquement dans les fichiers locaux ci-dessus. Les routes de statut renvoient seulement `configured` et `walkVerified`, jamais la clé.
+
+`PRIM_WALK_VERIFIED` reste `false` jusqu’à validation de vrais appels PRIM de marche exclusive.
+
+## 5. Mise à jour
+
+Depuis `./Taniere`, sur `main`, sans changement local non commité :
+
+```bash
+npm run update:deploy
+```
+
+La commande refuse toute autre branche, toute origine différente et tout arbre sale. Elle exécute :
+
+1. `git pull --ff-only`, relais vers les nouveaux scripts si le HEAD change, puis `npm ci` ;
+2. tous les contrôles et le build ;
+3. le SSO Wrangler existant, avec nouvelle connexion si la session a expiré ;
+4. la capture de la version Worker, l’export D1 vers le bucket R2 privé et les migrations non destructives ;
+5. le déploiement et le smoke de préproduction ;
+6. après taper `oui`, une nouvelle sauvegarde, les migrations, le déploiement et le smoke de production.
+
+En cas d’échec du smoke seulement, le Worker revient à la version précédente lorsqu’elle est connue. Un échec avant le smoke ne provoque aucun rollback. Aucune migration D1 n’est annulée automatiquement ; une restauration D1 reste une opération manuelle à partir de l’export R2.
+
+### Smoke authentifié optionnel
+
+Sans identifiants, la mise à jour exécute le smoke public SPA/auth. Pour ajouter session, CSRF, API, filtres et MCP, créer localement `.env.deploy` en mode 600 :
+
+```bash
+touch .env.deploy
+chmod 600 .env.deploy
+```
+
+Puis y renseigner vous-même, sans les partager :
+
+```dotenv
+PREPROD_SMOKE_PASSWORD=<mot-de-passe-de-préproduction>
+PREPROD_SMOKE_MCP_SECRET=<secret-MCP-de-préproduction>
+PRODUCTION_SMOKE_PASSWORD=<mot-de-passe-de-production>
+PRODUCTION_SMOKE_MCP_SECRET=<secret-MCP-de-production>
+SMOKE_FILTERS_JSON={"candidates_only":true}
+```
+
+Pour chaque environnement, le mot de passe et le secret MCP doivent être présents ensemble. Le compte et le secret MCP doivent déjà avoir été créés dans l’UI correspondante. Les variables génériques `SMOKE_PASSWORD` et `SMOKE_MCP_SECRET` peuvent servir de repli commun, mais les valeurs spécifiques sont préférables. `SMOKE_FILTERS_JSON` est facultatif. Les valeurs ne sont ni affichées ni commitées.
+
+## 6. Rotation et récupération du coffre
+
+Pour remplacer la clé PRIM sans changer la clé AES, utiliser simplement `Configuration > Clé PRIM` : un nouvel IV est généré.
+
+Si un fichier local de coffre est perdu, le restaurer depuis sa sauvegarde privée. Sinon, une rotation explicite est nécessaire :
+
+```bash
+node bootstrap.mjs --rotate-credentials-key
+```
+
+Cette option demande confirmation, remplace les clés AES locales et distantes, puis impose de saisir à nouveau les clés PRIM dans chaque environnement. Ne pas supprimer les fichiers de coffre pour contourner cette confirmation.
+
+## 7. Administration GitHub et recette restante
+
+Dans `Settings > Branches > Branch protection rules` pour `main`, exiger le check `verify` de la CI, une pull request et l’interdiction des force-push/suppressions. Il n’y a plus de GitHub App de fusion, de secrets Cloudflare GitHub ou de workflows de déploiement à administrer.
+
+Avant usage réel, recetter encore :
+
+- les appels PRIM réels, les quotas et la marche exclusive ;
+- MCP Inspector puis les connecteurs Vibe Work web et Android ;
+- l’installation PWA et le partage sur les appareils cibles ;
+- une restauration d’essai depuis R2 dans une base jetable ;
+- les alertes 5xx, files en échec et la rétention R2.
