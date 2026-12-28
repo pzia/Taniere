@@ -73,8 +73,8 @@ export function testEnv(db: D1Database, passwordHash = ""): Env {
     DOCS_VERSION: "1.2.0",
     ENVIRONMENT: "test",
     MAX_ACTIVE_DESTINATIONS: "10",
-    TRAVEL_CACHE_TTL_SECONDS: "86400",
-    GEOCODE_CACHE_TTL_SECONDS: "2592000",
+    TRAVEL_CACHE_TTL_SECONDS: "604800",
+    GEOCODE_CACHE_TTL_SECONDS: "604800",
   } as unknown as Env;
 }
 

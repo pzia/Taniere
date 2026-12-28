@@ -10,6 +10,13 @@ export function isoFromNow(seconds: number): string {
   return new Date(Date.now() + seconds * 1000).toISOString();
 }
 
+export const MAX_CACHE_TTL_SECONDS = 7 * 24 * 60 * 60;
+
+export function cacheTtlSeconds(value: number): number {
+  if (!Number.isFinite(value) || value <= 0) return 0;
+  return Math.min(Math.floor(value), MAX_CACHE_TTL_SECONDS);
+}
+
 export function asString(value: unknown): string {
   return String(value ?? "");
 }
