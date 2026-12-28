@@ -1,6 +1,7 @@
 import type {
   Author,
   AvailabilityStatus,
+  BedroomStatus,
   BusinessActionStatus,
   BusinessActionTarget,
   LinkStatus,
@@ -25,6 +26,13 @@ export const locationPrecisionLabels: Record<LocationPrecision, string> = {
   interpolated: "Interpolée",
   rooftop: "Toit",
   manual: "Manuelle",
+};
+
+export const bedroomStatusLabels: Record<BedroomStatus, string> = {
+  confirmed: "Confirmé",
+  approximate: "Approximatif",
+  disputed: "Contesté",
+  unknown: "Inconnu",
 };
 
 export const locationEvidenceLabels: Record<LocationEvidenceType, string> = {
@@ -75,8 +83,17 @@ export const businessActionStatusLabels: Record<BusinessActionStatus, string> =
     failed: "Échec",
   };
 
+const businessActionAuditLabels: Record<string, string> = {
+  catalog_created: "Action créée",
+  catalog_updated: "Action modifiée",
+};
+
 export function businessActionStatusLabel(status: string): string {
-  return businessActionStatusLabels[status as BusinessActionStatus] ?? status;
+  return (
+    businessActionStatusLabels[status as BusinessActionStatus] ??
+    businessActionAuditLabels[status] ??
+    status
+  );
 }
 
 export const travelJobStatusLabels: Record<TravelJob["status"], string> = {

@@ -2,6 +2,7 @@ import { readFile } from "node:fs/promises";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { ProposalCard } from "../src/components/BusinessActionsPanel";
 import {
   ExportDialog,
   detectExportCapabilities,
@@ -252,6 +253,41 @@ describe("libellés utilisateur centralisés", () => {
     expect(markup).not.toContain(">unavailable</strong>");
   });
 
+  it("traduit les statuts de chambres et les auteurs dans l’historique", () => {
+    const property = detail();
+    property.listing_observations = [
+      {
+        id: "observation-labels",
+        property_id: property.id,
+        url_id: listing.id,
+        url: listing.url,
+        observed_at: "2026-12-28T12:00:00.000Z",
+        price_eur: 750_000,
+        surface_m2: 68,
+        bedrooms: null,
+        bedrooms_status: "unknown",
+        service_rooms: null,
+        convertible_rooms: null,
+        living_room_m2: null,
+        source: "annonce",
+        source_reference: null,
+        confidence: null,
+        author: "agent",
+        created_at: "2026-12-28T12:00:00.000Z",
+      },
+    ];
+    const markup = renderToStaticMarkup(
+      createElement(ListingPanel, {
+        property,
+        onChanged: () => undefined,
+      }),
+    );
+    expect(markup).toContain("Inconnu");
+    expect(markup).toContain("Auteur : Agent");
+    expect(markup).not.toContain("(unknown)");
+    expect(markup).not.toContain("Auteur : agent");
+  });
+
   it("traduit les propositions de fusion et leurs auteurs", () => {
     const property = detail();
     property.merge_proposals = [
@@ -274,6 +310,42 @@ describe("libellés utilisateur centralisés", () => {
     expect(markup).toContain("Utilisateur");
     expect(markup).not.toContain(">proposed<");
     expect(markup).not.toContain(">user<");
+    expect(markup).not.toContain("(version 1)");
+    expect(markup).not.toContain("property-labels");
+    expect(markup).not.toContain("target-1");
+  });
+
+  it("rélegue les clés d’action dans les informations techniques", () => {
+    const markup = renderToStaticMarkup(
+      createElement(ProposalCard, {
+        actionName: "Action lisible",
+        proposal: {
+          id: "proposal-action",
+          action_key: "property.add_comment",
+          action_version: 1,
+          parameters: { body: "Commentaire" },
+          justification: "Justification lisible",
+          evidence: [],
+          target_versions: [],
+          status: "proposed",
+          version: 1,
+          proposed_by: "agent",
+          created_at: "2026-12-28T12:00:00.000Z",
+          updated_at: "2026-12-28T12:00:00.000Z",
+          reviewed_by: null,
+          reviewed_at: null,
+          review_note: null,
+          idempotency_key: "proposal-action-0001",
+          execution_result: null,
+          error_message: null,
+        },
+        onChanged: async () => undefined,
+      }),
+    );
+    expect(markup).toContain("<h4>Action lisible</h4>");
+    expect(markup).not.toContain("<h4>property.add_comment</h4>");
+    expect(markup).toContain("Clé de l’action property.add_comment");
+    expect(markup).toContain("Informations techniques");
   });
 
   it("couvre les autres énumérations visibles", () => {
@@ -282,6 +354,10 @@ describe("libellés utilisateur centralisés", () => {
     expect(travelJobStatusLabels.running).toBe("En cours");
     expect(businessActionStatusLabel("integration_required")).toBe(
       "Intégration requise",
+    );
+    expect(businessActionStatusLabel("catalog_created")).toBe("Action créée");
+    expect(businessActionStatusLabel("catalog_updated")).toBe(
+      "Action modifiée",
     );
     expect(metadataTypeLabels.enum).toBe("Liste de valeurs");
   });
