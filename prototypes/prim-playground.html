@@ -217,6 +217,12 @@
           ne contourne pas cette protection. L’ouverture du fichier local peut
           produire une origine <code>null</code> refusée par PRIM.
         </p>
+        <p>
+          Contrairement au script Python, le navigateur impose son propre
+          <code>User-Agent</code> : l’en-tête personnalisé
+          <code>choix-college-prim-test/2.4.2</code> ne peut pas être reproduit
+          ici.
+        </p>
       </section>
 
       <form id="playground" autocomplete="off">
@@ -238,8 +244,10 @@
 
         <label for="operation">Appel à tester</label>
         <select id="operation" name="operation">
-          <option value="places">Recherche de lieux — GET /places</option>
-          <option value="journeys">Itinéraires — GET /journeys</option>
+          <option value="places">
+            Recherche de lieux — GET /navitia/places
+          </option>
+          <option value="journeys">Itinéraires — GET /navitia/journeys</option>
         </select>
 
         <section data-panel="places" aria-label="Paramètres de recherche">
@@ -270,42 +278,31 @@
           <div class="grid">
             <label>
               Longitude de départ
-              <input id="from-lon" value="2.3376" inputmode="decimal" />
+              <input id="from-lon" value="2.2680" inputmode="decimal" />
             </label>
             <label>
               Latitude de départ
-              <input id="from-lat" value="48.8606" inputmode="decimal" />
+              <input id="from-lat" value="48.8840" inputmode="decimal" />
             </label>
             <label>
               Longitude d’arrivée
-              <input id="to-lon" value="2.2359" inputmode="decimal" />
+              <input id="to-lon" value="2.3120" inputmode="decimal" />
             </label>
             <label>
               Latitude d’arrivée
-              <input id="to-lat" value="48.8918" inputmode="decimal" />
+              <input id="to-lat" value="48.8750" inputmode="decimal" />
             </label>
             <label>
-              Départ — heure locale du navigateur
-              <input id="datetime" type="datetime-local" />
-            </label>
-            <label>
-              Nombre d’itinéraires
-              <input
-                id="journey-count"
-                type="number"
-                value="3"
-                min="1"
-                max="5"
-                step="1"
-              />
+              Départ — prochain jour ouvré à 08:00, Europe/Paris
+              <input id="datetime" type="datetime-local" readonly />
             </label>
           </div>
-          <label class="checkbox">
-            <input id="walking" type="checkbox" />
-            Marche seule (<code>direct_path=only</code>)
-          </label>
           <p class="hint">
-            Les itinéraires utilisent <code>data_freshness=base_schedule</code>.
+            Paramètres alignés sur le script Python :
+            <code>count=3</code>, <code>data_freshness=base_schedule</code>,
+            <code>first_section_mode[]=walking</code> et
+            <code>last_section_mode[]=walking</code>, sans
+            <code>direct_path</code>.
           </p>
         </section>
 
@@ -328,7 +325,7 @@
 
     <script>
       const PRIM_ORIGIN = "https://prim.iledefrance-mobilites.fr";
-      const PRIM_BASE_PATH = "/marketplace/v2";
+      const PRIM_BASE_PATH = "/marketplace/v2/navitia";
       const MAX_RESPONSE_CHARACTERS = 200000;
 
       function requiredValue(values, key) {
@@ -369,6 +366,38 @@
         return `${year}${month}${day}T${hour}${minute}${second}`;
       }
 
+      function nextWeekdayAtEight(now = new Date()) {
+        const parts = new Intl.DateTimeFormat("en-GB", {
+          timeZone: "Europe/Paris",
+          year: "numeric",
+          month: "2-digit",
+          day: "2-digit",
+          hour: "2-digit",
+          minute: "2-digit",
+          second: "2-digit",
+          hourCycle: "h23",
+        }).formatToParts(now);
+        const value = Object.fromEntries(
+          parts.map((part) => [part.type, part.value]),
+        );
+        const day = Date.UTC(
+          Number(value.year),
+          Number(value.month) - 1,
+          Number(value.day),
+        );
+        const current =
+          day +
+          Number(value.hour) * 3_600_000 +
+          Number(value.minute) * 60_000 +
+          Number(value.second) * 1_000;
+        let candidate = day + 8 * 3_600_000;
+        if (current >= candidate) candidate += 86_400_000;
+        while ([0, 6].includes(new Date(candidate).getUTCDay())) {
+          candidate += 86_400_000;
+        }
+        return new Date(candidate).toISOString().slice(0, 16);
+      }
+
       function buildPrimUrl(operation, values) {
         const url = new URL(PRIM_ORIGIN);
         if (operation === "places") {
@@ -395,12 +424,9 @@
           );
           url.searchParams.set("datetime_represents", "departure");
           url.searchParams.set("data_freshness", "base_schedule");
-          url.searchParams.set("count", integerValue(values, "count", 1, 5));
-          if (values.walk === true || values.walk === "true") {
-            url.searchParams.set("direct_path", "only");
-            url.searchParams.set("first_section_mode", "walking");
-            url.searchParams.set("last_section_mode", "walking");
-          }
+          url.searchParams.set("count", "3");
+          url.searchParams.set("first_section_mode[]", "walking");
+          url.searchParams.set("last_section_mode[]", "walking");
           return url;
         }
         throw new Error("Opération PRIM inconnue");
@@ -411,7 +437,7 @@
         operation,
         values,
         fetchImpl = fetch,
-        timeoutMs = 15000,
+        timeoutMs = 30000,
       }) {
         const apiKey = String(token ?? "").trim();
         if (!apiKey || apiKey.length > 500) {
@@ -485,8 +511,6 @@
             toLon: byId("to-lon").value,
             toLat: byId("to-lat").value,
             datetime: byId("datetime").value,
-            count: byId("journey-count").value,
-            walk: byId("walking").checked,
           };
         };
 
@@ -521,11 +545,7 @@
           tokenInput.value = "";
         });
 
-        const localDate = new Date(Date.now() + 60 * 60 * 1000);
-        const offset = localDate.getTimezoneOffset() * 60 * 1000;
-        byId("datetime").value = new Date(localDate.getTime() - offset)
-          .toISOString()
-          .slice(0, 16);
+        byId("datetime").value = nextWeekdayAtEight();
         updatePanels();
 
         form.addEventListener("submit", async (event) => {
@@ -566,7 +586,7 @@
             const networkFailure = error instanceof TypeError;
             status.className = "error";
             status.textContent = aborted
-              ? "Délai de 15 secondes dépassé."
+              ? "Délai de 30 secondes dépassé."
               : networkFailure
                 ? "Échec réseau ou réponse bloquée par CORS. Vérifiez la console du navigateur et la politique CORS de PRIM."
                 : message;
