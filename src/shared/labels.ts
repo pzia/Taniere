@@ -8,6 +8,7 @@ import type {
   LocationPrecision,
   LocationStatus,
   MergeProposalStatus,
+  MetadataDefinition,
   MetadataType,
   TravelJob,
 } from "./types";
@@ -85,6 +86,13 @@ export const travelJobStatusLabels: Record<TravelJob["status"], string> = {
   done: "Terminé",
   failed: "Échec",
 };
+
+export const metadataStateLabels: Record<MetadataDefinition["state"], string> =
+  {
+    proposed: "Proposée",
+    active: "Active",
+    rejected: "Rejetée",
+  };
 
 export const metadataTypeLabels: Record<MetadataType, string> = {
   text: "Texte",
