@@ -1,0 +1,268 @@
+export type Author = "user" | "agent";
+export type LocationStatus = "proposed" | "current" | "historical" | "rejected";
+export type LocationPrecision =
+  "approximate" | "interpolated" | "rooftop" | "manual";
+export type TravelMode = "walk" | "transit";
+export type MetadataType = "text" | "number" | "boolean" | "date" | "enum";
+export type MetadataValue = string | number | boolean;
+export type BedroomStatus =
+  "confirmed" | "approximate" | "disputed" | "unknown";
+export type LinkStatus =
+  "unknown" | "active" | "broken" | "expired" | "redirected";
+export type AvailabilityStatus =
+  "unknown" | "available" | "unavailable" | "archived";
+export type MergeProposalStatus = "proposed" | "accepted" | "rejected";
+
+export interface Status {
+  code: string;
+  label: string;
+  color: string;
+  sort_order: number;
+  is_candidate: boolean;
+  active: boolean;
+}
+
+export interface PropertyLocation {
+  id: string;
+  property_id: string;
+  normalized_address: string;
+  latitude: number;
+  longitude: number;
+  uncertainty_radius_m: number | null;
+  precision: LocationPrecision;
+  source: string;
+  source_reference: string | null;
+  reason: string;
+  status: LocationStatus;
+  reported_confidence: number | null;
+  validated_confidence: number | null;
+  verified_by_user: boolean;
+  author: Author;
+  created_at: string;
+  reviewed_at: string | null;
+  review_note: string | null;
+}
+
+export interface MetadataDefinition {
+  key: string;
+  value_type: MetadataType;
+  unit: string | null;
+  filterable: boolean;
+  state: "proposed" | "active" | "rejected";
+  enum_values: string[] | null;
+  author: Author;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface PropertyMetadata {
+  definition_key: string;
+  value: MetadataValue;
+  source: string;
+  confidence: number | null;
+  value_type: MetadataType;
+  unit: string | null;
+  updated_at: string;
+}
+
+export interface PropertyComment {
+  id: string;
+  property_id: string;
+  body: string;
+  origin: Author;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface PropertyUrl {
+  id: string;
+  property_id: string;
+  url: string;
+  position: number;
+  created_at: string;
+  last_verified_at: string | null;
+  link_status: LinkStatus;
+  availability: AvailabilityStatus;
+}
+
+export interface ListingObservation {
+  id: string;
+  property_id: string;
+  url_id: string;
+  url: string;
+  observed_at: string;
+  price_eur: number | null;
+  surface_m2: number | null;
+  bedrooms: number | null;
+  bedrooms_status: BedroomStatus;
+  service_rooms: number | null;
+  convertible_rooms: number | null;
+  living_room_m2: number | null;
+  source: string;
+  source_reference: string | null;
+  confidence: number | null;
+  author: Author;
+  created_at: string;
+}
+
+export interface MergeProposal {
+  id: string;
+  source_property_id: string;
+  target_property_id: string;
+  reason: string;
+  status: MergeProposalStatus;
+  proposed_by: Author;
+  created_at: string;
+  reviewed_at: string | null;
+  review_note: string | null;
+}
+
+export interface TravelDestination {
+  context_key: string;
+  destination_id: string;
+  name: string;
+  destination_version: number;
+  active: boolean;
+  included: boolean;
+  filtered: boolean;
+  max_seconds: number | null;
+  duration_seconds: number | null;
+  best_mode: TravelMode | null;
+  distance_m: number | null;
+  partial: boolean;
+  approximate: boolean;
+  uncertainty_radius_m: number | null;
+  threshold_passed: boolean | null;
+  error: string | null;
+}
+
+export interface Property {
+  id: string;
+  numeric_id: number;
+  version: number;
+  status_code: string;
+  status_label: string;
+  status_color: string;
+  is_candidate: boolean;
+  address_label: string;
+  price_eur: number;
+  surface_m2: number;
+  bedrooms: number | null;
+  bedrooms_status: BedroomStatus;
+  service_rooms: number | null;
+  convertible_rooms: number | null;
+  living_room_m2: number | null;
+  ceiling_height_m: number | null;
+  building_year: number | null;
+  description: string | null;
+  user_notes: string;
+  agent_notes: string;
+  agent_notes_last_writer: Author;
+  merged_into_property_id: string | null;
+  created_at: string;
+  updated_at: string;
+  location: PropertyLocation | null;
+  metadata: PropertyMetadata[];
+  urls: PropertyUrl[];
+  travel: TravelDestination[];
+}
+
+export interface PropertyDetail extends Property {
+  locations: PropertyLocation[];
+  comments: PropertyComment[];
+  listing_observations: ListingObservation[];
+  merge_proposals: MergeProposal[];
+}
+
+export interface Destination {
+  id: string;
+  name: string;
+  name_key: string;
+  address_label: string;
+  latitude: number | null;
+  longitude: number | null;
+  active: boolean;
+  version: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface DestinationLimit {
+  destination_id: string;
+  max_seconds: number;
+}
+
+export interface PropertyFilters {
+  candidates_only: boolean;
+  status_code?: string;
+  min_price_eur?: number;
+  max_price_eur?: number;
+  min_surface_m2?: number;
+  max_surface_m2?: number;
+  min_bedrooms?: number;
+  max_bedrooms?: number;
+  bedrooms_status?: BedroomStatus;
+  min_service_rooms?: number;
+  max_service_rooms?: number;
+  min_convertible_rooms?: number;
+  max_convertible_rooms?: number;
+  min_living_room_m2?: number;
+  max_living_room_m2?: number;
+  min_ceiling_height_m?: number;
+  max_ceiling_height_m?: number;
+  building_year_min?: number;
+  building_year_max?: number;
+  building_age_min?: number;
+  building_age_max?: number;
+  metadata?: Record<string, MetadataValue>;
+  destination_limits: DestinationLimit[];
+  travel_context?: string;
+  sort?:
+    | "updated_desc"
+    | "price_asc"
+    | "price_desc"
+    | "surface_desc"
+    | "numeric_id_asc";
+}
+
+export interface SavedFilter {
+  id: string;
+  name: string;
+  criteria: Omit<PropertyFilters, "destination_limits" | "candidates_only">;
+  candidates_only: boolean;
+  destination_limits: DestinationLimit[];
+  created_at: string;
+  updated_at: string;
+}
+
+export interface TravelJob {
+  id: string;
+  location_id: string;
+  destination_id: string;
+  destination_version: number;
+  context_key: string;
+  status: "pending" | "sent" | "running" | "done" | "failed";
+  attempts: number;
+  last_error: string | null;
+  created_at: string;
+  updated_at: string;
+  sent_at: string | null;
+}
+
+export interface GeocodeResult {
+  id: string;
+  label: string;
+  latitude: number;
+  longitude: number;
+  precision: LocationPrecision;
+  confidence: number | null;
+  source_reference: string | null;
+}
+
+export interface ApiErrorBody {
+  error: {
+    code: string;
+    message: string;
+    details?: unknown;
+  };
+}

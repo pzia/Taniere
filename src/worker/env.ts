@@ -1,0 +1,19 @@
+import type { RateLimiter } from "./rate-limiter";
+import type { TravelQueueMessage } from "./travel";
+
+export interface Env {
+  DB: D1Database;
+  ASSETS: Fetcher;
+  TRAVEL_QUEUE: Queue<TravelQueueMessage>;
+  RATE_LIMITER: DurableObjectNamespace<RateLimiter>;
+  AUTH_PASSWORD_HASH: string;
+  PRIM_API_KEY: string;
+  PRIM_BASE_URL: string;
+  PRIM_WALK_VERIFIED?: string;
+  API_VERSION: string;
+  DOCS_VERSION: string;
+  ENVIRONMENT: string;
+  MAX_ACTIVE_DESTINATIONS: string;
+  TRAVEL_CACHE_TTL_SECONDS: string;
+  GEOCODE_CACHE_TTL_SECONDS: string;
+}
