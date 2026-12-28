@@ -1,3 +1,4 @@
+import { useId } from "react";
 import type { EmptyResultKind } from "../shared/ux";
 
 const CONTENT: Record<
@@ -38,6 +39,7 @@ export function EmptyResults({
   onIncludeNonCandidates,
 }: EmptyResultsProps) {
   const content = CONTENT[kind];
+  const titleId = useId();
   const action =
     kind === "empty-database"
       ? onCreate
@@ -45,9 +47,9 @@ export function EmptyResults({
         ? onReset
         : onIncludeNonCandidates;
   return (
-    <section className="empty-state card" aria-labelledby="empty-result-title">
+    <section className="empty-state card" aria-labelledby={titleId}>
       <div role="status" aria-live="polite">
-        <h2 id="empty-result-title">{content.title}</h2>
+        <h2 id={titleId}>{content.title}</h2>
         <p>{content.description}</p>
       </div>
       <button type="button" className="primary" onClick={action}>

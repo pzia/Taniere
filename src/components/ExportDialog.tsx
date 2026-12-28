@@ -1,10 +1,14 @@
 import { useMemo, useState } from "react";
 import { exportProperties } from "../shared/export";
 import type { Property } from "../shared/types";
+import type { EmptyResultKind } from "../shared/ux";
+import { EmptyResults } from "./EmptyResults";
 import { Modal } from "./Modal";
 
 interface ExportDialogProps {
   properties: Property[];
+  emptyKind?: EmptyResultKind | null;
+  onEmptyAction?: () => void;
   onClose: () => void;
 }
 
@@ -41,8 +45,14 @@ export function detectExportCapabilities(
   };
 }
 
-export function ExportDialog({ properties, onClose }: ExportDialogProps) {
+export function ExportDialog({
+  properties,
+  emptyKind: emptyKindProp = null,
+  onEmptyAction,
+  onClose,
+}: ExportDialogProps) {
   const text = useMemo(() => exportProperties(properties), [properties]);
+  const emptyKind = properties.length === 0 ? emptyKindProp : null;
   const [message, setMessage] = useState("");
   const [capabilities] = useState(() =>
     detectExportCapabilities(
@@ -136,38 +146,49 @@ export function ExportDialog({ properties, onClose }: ExportDialogProps) {
           Les adresses seront visibles par les destinataires. Les notes,
           commentaires, métadonnées et URL sont exclus.
         </p>
-        <pre className="export-preview" tabIndex={0}>
-          {text || "Aucun bien dans le résultat courant."}
-        </pre>
-        <p>
-          {properties.length} bien(s), dans le même ordre que la liste et la
-          carte.
-        </p>
-        <div className="button-row">
-          {capabilities.share && (
-            <button
-              type="button"
-              className={primaryAction === "share" ? "primary" : undefined}
-              onClick={share}
-            >
-              Envoyer vers…
-            </button>
-          )}
-          <button
-            type="button"
-            className={primaryAction === "copy" ? "primary" : undefined}
-            onClick={() => void copy()}
-          >
-            Copier
-          </button>
-          <button
-            type="button"
-            className={primaryAction === "download" ? "primary" : undefined}
-            onClick={download}
-          >
-            Télécharger biens.txt
-          </button>
-        </div>
+        {emptyKind ? (
+          <EmptyResults
+            kind={emptyKind}
+            onCreate={onEmptyAction ?? onClose}
+            onReset={onEmptyAction ?? onClose}
+            onIncludeNonCandidates={onEmptyAction ?? onClose}
+          />
+        ) : (
+          <>
+            <pre className="export-preview" tabIndex={0}>
+              {text || "Aucun bien dans le résultat courant."}
+            </pre>
+            <p>
+              {properties.length} bien(s), dans le même ordre que la liste et la
+              carte.
+            </p>
+            <div className="button-row">
+              {capabilities.share && (
+                <button
+                  type="button"
+                  className={primaryAction === "share" ? "primary" : undefined}
+                  onClick={share}
+                >
+                  Envoyer vers…
+                </button>
+              )}
+              <button
+                type="button"
+                className={primaryAction === "copy" ? "primary" : undefined}
+                onClick={() => void copy()}
+              >
+                Copier
+              </button>
+              <button
+                type="button"
+                className={primaryAction === "download" ? "primary" : undefined}
+                onClick={download}
+              >
+                Télécharger biens.txt
+              </button>
+            </div>
+          </>
+        )}
         {message && <p role="status">{message}</p>}
       </div>
     </Modal>
