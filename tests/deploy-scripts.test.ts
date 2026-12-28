@@ -135,6 +135,46 @@ fs.writeFileSync(process.argv[outputIndex + 1], "SQL jetable");
     },
   );
 
+  it("sélectionne l’URL du Worker déployé plutôt qu’une Version Preview URL", () => {
+    const library = pathToFileURL(
+      path.join(root, "scripts", "deploy-lib.mjs"),
+    ).href;
+    const program = `
+      import { deployedUrl } from ${JSON.stringify(library)};
+      const output = "Version Preview URL: https://abcd1234-taniere-production.exemple.workers.dev\\nDeployed taniere-production triggers\\n  https://taniere-production.exemple.workers.dev";
+      const selected = deployedUrl(output, "production", "", "taniere-production");
+      if (selected !== "https://taniere-production.exemple.workers.dev") throw new Error("Mauvaise URL sélectionnée: " + selected);
+      const fallback = deployedUrl("Aucune URL", "production", "https://taniere.example.com", "taniere-production");
+      if (fallback !== "https://taniere.example.com") throw new Error("Repli URL invalide");
+      let previewRefused = false;
+      try { deployedUrl("Aucune URL", "production", "https://abcd1234-taniere-production.exemple.workers.dev", "taniere-production"); } catch { previewRefused = true; }
+      if (!previewRefused) throw new Error("Une URL de preview a été réutilisée");
+    `;
+    const result = node(["--input-type=module", "--eval", program]);
+    expect(result.status, result.stderr).toBe(0);
+  });
+
+  it("affiche l’URL fautive dans les erreurs HTTP du smoke", () => {
+    const smoke = pathToFileURL(path.join(root, "scripts", "smoke.mjs")).href;
+    const program = `
+      globalThis.fetch = async () => ({ ok: false, status: 404, url: "https://taniere.example.com/" });
+      process.env.SMOKE_BASE_URL = "https://taniere.example.com";
+      process.env.SMOKE_PUBLIC = "1";
+      try {
+        await import(${JSON.stringify(smoke)});
+        throw new Error("Le smoke aurait dû échouer");
+      } catch (error) {
+        if (!error.message.includes("HTTP 404 sur https://taniere.example.com/")) throw error;
+        console.log(error.message);
+      }
+    `;
+    const result = node(["--input-type=module", "--eval", program]);
+    expect(result.status, result.stderr).toBe(0);
+    expect(result.stdout).toContain(
+      "HTTP 404 sur https://taniere.example.com/",
+    );
+  });
+
   it("ne conserve aucun appel R2 dans les scripts de déploiement", () => {
     for (const script of [
       "scripts/backup-d1.mjs",

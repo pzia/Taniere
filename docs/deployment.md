@@ -55,6 +55,10 @@ Avant chaque déploiement et l’application de ses migrations, `wrangler d1 exp
 
 Les exports ne sont pas supprimés automatiquement : définissez vous-même leur rétention et conservez-les dans une sauvegarde privée, idéalement chiffrée. Les alertes et un éventuel domaine personnalisé restent à configurer dans Cloudflare.
 
+### URL de recette
+
+Le smoke utilise uniquement l’URL du Worker présent dans les targets `Deployed <nom-du-worker> triggers`. Les `Version Preview URL` Wrangler sont ignorées, et une ancienne URL de preview présente dans `.cloudflare/state.json` est rejetée au lieu d’être réutilisée. Un domaine personnalisé mémorisé reste prioritaire. Les erreurs HTTP du smoke affichent désormais l’URL exacte fautive pour faciliter le diagnostic.
+
 ## 3. Fichiers locaux à préserver
 
 Tous ces chemins sont ignorés par Git :

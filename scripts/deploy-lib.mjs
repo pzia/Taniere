@@ -331,11 +331,21 @@ export function validateRemoteUrl(value) {
   return url.origin;
 }
 
-function deployedUrl(output, environment, currentUrl) {
-  const match = output.replace(/\x1b\[[0-9;]*m/g, "").match(/https:\/\/[a-z0-9.-]+\.workers\.dev\/?/i);
-  if (match?.[0]) return validateRemoteUrl(match[0]);
-  if (currentUrl) return validateRemoteUrl(currentUrl);
-  throw new Error(`URL ${environment} introuvable ; renseignez-la dans .cloudflare/state.json puis relancez`);
+export function deployedUrl(output, environment, currentUrl, workerName) {
+  const current = currentUrl ? validateRemoteUrl(currentUrl) : "";
+  if (current && !new URL(current).hostname.toLowerCase().endsWith(".workers.dev"))
+    return current;
+  const clean = output.replace(/\x1b\[[0-9;]*m/g, "");
+  const marker = `Deployed ${workerName} triggers`;
+  const markerIndex = clean.indexOf(marker);
+  const candidates = markerIndex >= 0 ? clean.slice(markerIndex + marker.length) : clean;
+  const urls = candidates.match(/https:\/\/[a-z0-9.-]+\.workers\.dev\/?/gi) ?? [];
+  const expectedPrefix = `https://${workerName}.`.toLowerCase();
+  const match = urls.find((url) => url.toLowerCase().startsWith(expectedPrefix));
+  if (match) return validateRemoteUrl(match);
+  if (current && new URL(current).hostname.toLowerCase().startsWith(`${workerName.toLowerCase()}.`))
+    return current;
+  throw new Error(`URL ${environment} du Worker ${workerName} introuvable ; renseignez-la dans .cloudflare/state.json puis relancez`);
 }
 
 function workerVersion(environment) {
@@ -404,7 +414,10 @@ export function deployEnvironment(config, state, environment, options = {}) {
   ]);
   wrangler(["d1", "migrations", "apply", resource.databaseName, "--remote", "--config", localConfigPath, "--env", environment]);
   const output = captureWrangler(["deploy", "--config", localConfigPath, "--env", environment]);
-  resource.url = deployedUrl(output, environment, resource.url);
+  const workerName = resource.workerName ?? config.env?.[environment]?.name;
+  if (!workerName) throw new Error(`Nom du Worker ${environment} absent de la configuration`);
+  resource.workerName = workerName;
+  resource.url = deployedUrl(output, environment, resource.url, workerName);
   saveState(state);
   console.log(`Worker ${environment} déployé : ${resource.url}`);
   ensureCredentialsKey(state, environment, options);
