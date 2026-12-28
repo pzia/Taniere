@@ -309,7 +309,7 @@ export function ensureCredentialsKey(state, environment, options = {}) {
   if (existsSync(keyPath) && !options.rotate) key = readCredentialsKey(environment);
   else {
     if (resource?.credentialsKeyCreated && !options.rotate && !options.allowRecovery)
-      throw new Error(`La clé locale ${environment} est absente. Restaurez-la ou utilisez --rotate-credentials-key puis saisissez à nouveau la clé PRIM.`);
+      throw new Error(`La clé locale historique ${environment} est absente. Restaurez-la ou utilisez --rotate-credentials-key après confirmation.`);
     if (!options.create && !options.rotate)
       throw new Error(`Clé du coffre absente pour ${environment} ; exécutez le bootstrap`);
     key = randomBytes(32).toString("base64url");
@@ -420,7 +420,9 @@ export function deployEnvironment(config, state, environment, options = {}) {
   resource.url = deployedUrl(output, environment, resource.url, workerName);
   saveState(state);
   console.log(`Worker ${environment} déployé : ${resource.url}`);
-  ensureCredentialsKey(state, environment, options);
+  if (options.rotate || resource.credentialsKeyCreated) {
+    ensureCredentialsKey(state, environment, options);
+  }
   try {
     runSmoke(environment, resource.url, options.publicSmoke ?? false);
   } catch (error) {

@@ -11,6 +11,18 @@ export interface Env {
   CREDENTIALS_KEK?: string;
   PRIM_BASE_URL: string;
   PRIM_WALK_VERIFIED?: string;
+  TRAVEL_PROVIDER?: "ban-motis";
+  BAN_BASE_URL?: string;
+  GEOPF_NAVIGATION_URL?: string;
+  GEOPF_DATA_VERSION?: string;
+  MOTIS_BASE_URL?: string;
+  MOTIS_API_TOKEN?: string;
+  MOTIS_ENGINE_VERSION?: string;
+  MOTIS_GTFS_VERSION?: string;
+  MOTIS_OSM_VERSION?: string;
+  MOTIS_GTFS_VALID_FROM?: string;
+  MOTIS_GTFS_VALID_UNTIL?: string;
+  MOBILITY_TIMEOUT_MS?: string;
   API_VERSION: string;
   DOCS_VERSION: string;
   ENVIRONMENT: string;

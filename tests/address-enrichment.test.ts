@@ -14,6 +14,7 @@ import {
   userLocationSchema,
 } from "../src/shared/validation";
 import { AddressEnrichmentService } from "../src/worker/address-enrichment";
+import { selectBanAddress } from "../src/worker/ban-motis";
 import { AuthService } from "../src/worker/auth";
 import { BusinessActionService } from "../src/worker/business-actions";
 import type { Row } from "../src/worker/db";
@@ -272,6 +273,60 @@ describe("enrichissement d’adresse idempotent", () => {
     ).rejects.toThrow(/idempotence/);
   });
 
+  it("exige le choix explicite d’un candidat BAN ambigu", async () => {
+    const fixture = await createFixture();
+    const candidates = [
+      {
+        id: "ban-a",
+        label: "10 rue des Preuves, Paris 75008",
+        latitude: 48.851,
+        longitude: 2.351,
+        precision: "approximate" as const,
+        confidence: 0.68,
+        source_reference: "ban-a",
+        result_type: "street",
+      },
+      {
+        id: "ban-b",
+        label: "10 rue des Preuves, Paris 75011",
+        latitude: 48.852,
+        longitude: 2.352,
+        precision: "approximate" as const,
+        confidence: 0.67,
+        source_reference: "ban-b",
+        result_type: "street",
+      },
+    ];
+    const service = new AddressEnrichmentService(database.db, repository, {
+      source: "ban",
+      searchAddress: vi.fn().mockResolvedValue(candidates),
+      selectAddress: selectBanAddress,
+    });
+    const input = enrichmentInput(fixture.property, fixture.photo, {
+      latitude: undefined,
+      longitude: undefined,
+      precision: undefined,
+    });
+    await expect(service.propose(input)).rejects.toMatchObject({
+      code: "ambiguous_address",
+    });
+    expect(
+      (await repository.getProperty(fixture.property.id)).locations,
+    ).toHaveLength(0);
+
+    const selected = await service.propose({
+      ...input,
+      geocode_result_id: "ban-b",
+    });
+    expect(selected.property.locations[0]).toMatchObject({
+      status: "proposed",
+      source: "ban",
+      source_reference: "ban-b",
+      latitude: 48.852,
+      longitude: 2.352,
+    });
+  });
+
   it("accepte des coordonnées fournies sans PRIM et refuse un rayon nul", async () => {
     const fixture = await createFixture();
     const service = new AddressEnrichmentService(database.db, repository);
@@ -518,7 +573,7 @@ describe("action métier et contrat MCP", () => {
     expect(response.result?.structuredContent).toMatchObject({
       location_id: expect.any(String),
       replayed: false,
-      docs_version: "1.2.0",
+      docs_version: "1.3.0",
     });
   });
 });

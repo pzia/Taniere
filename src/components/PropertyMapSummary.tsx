@@ -1,4 +1,8 @@
-import { bedroomSummary, shortDescription } from "../shared/property-summary";
+import {
+  bedroomSummary,
+  shortDescription,
+  travelEstimationSummary,
+} from "../shared/property-summary";
 import type { Property, Status } from "../shared/types";
 import { CoverPhoto } from "./CoverPhoto";
 import { StatusBadge } from "./StatusBadge";
@@ -61,6 +65,12 @@ export function PropertyMapSummary({
                   ? ` (${travel.best_mode === "walk" ? "marche" : "transport"})`
                   : ""}
                 {travel.partial ? " · partiel" : ""}
+                {travelEstimationSummary(travel) && (
+                  <small className="muted">
+                    <br />
+                    {travelEstimationSummary(travel)}
+                  </small>
+                )}
               </li>
             ))}
           </ul>

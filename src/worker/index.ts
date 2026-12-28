@@ -4,14 +4,19 @@ import type { Env } from "./env";
 import { handleMcp } from "./mcp";
 import { RateLimiter } from "./rate-limiter";
 import { Repository } from "./repository";
-import { consumeTravelMessage } from "./travel";
+import { mobilityProviderKey } from "./mobility";
+import { consumeTravelMessage } from "./travel-consumer";
 import type { TravelQueueMessage } from "./travel";
 
 export { RateLimiter };
 
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
-    const repository = new Repository(env.DB, env.TRAVEL_QUEUE);
+    const repository = new Repository(
+      env.DB,
+      env.TRAVEL_QUEUE,
+      mobilityProviderKey(env),
+    );
     let response: Response;
     try {
       const pathname = new URL(request.url).pathname;
@@ -32,7 +37,11 @@ export default {
     batch: MessageBatch<TravelQueueMessage>,
     env: Env,
   ): Promise<void> {
-    const repository = new Repository(env.DB, env.TRAVEL_QUEUE);
+    const repository = new Repository(
+      env.DB,
+      env.TRAVEL_QUEUE,
+      mobilityProviderKey(env),
+    );
     for (const message of batch.messages) {
       try {
         await consumeTravelMessage(message.body, env, repository);
@@ -48,6 +57,10 @@ export default {
   },
 
   async scheduled(_controller: ScheduledController, env: Env): Promise<void> {
-    await new Repository(env.DB, env.TRAVEL_QUEUE).reconcileTravelJobs();
+    await new Repository(
+      env.DB,
+      env.TRAVEL_QUEUE,
+      mobilityProviderKey(env),
+    ).reconcileTravelJobs();
   },
 };

@@ -23,8 +23,8 @@ production, puis demande confirmation avant chaque déploiement distant.
 
 Options :
   --account-id <id>           Compte Cloudflare à utiliser sans sélection interactive
-  --rotate-credentials-key    Remplace les clés locales du coffre après confirmation ;
-                              les clés PRIM devront être saisies à nouveau dans l’UI
+  --rotate-credentials-key    Remplace les clés du coffre historique après confirmation ;
+                              les anciennes données chiffrées deviendront illisibles
   -h, --help                  Affiche cette aide sans appel Cloudflare`;
 
 function option(name) {
@@ -56,7 +56,7 @@ async function main() {
   const account = await ensureAuthenticated(state, accountId);
   console.log(`Compte Cloudflare sélectionné : ${account.name} (${account.id})`);
   if (rotate)
-    await confirm("La rotation des coffres rendra les clés PRIM actuelles illisibles dans les deux environnements. Il faudra les saisir à nouveau.");
+    await confirm("La rotation rendra les anciennes données du coffre illisibles dans les deux environnements. Confirmer uniquement si cette perte historique est acceptée.");
   await confirm(`Créer ou réutiliser les bases D1, files et Workers dans le compte ${account.id}, puis déployer la préproduction avec une sauvegarde D1 locale. Des ressources payantes peuvent être concernées.`);
   for (const environment of remoteEnvironments) ensureResources(config, state, environment);
   writeLocalConfig(config, state);
@@ -69,7 +69,7 @@ async function main() {
       publicSmoke: true,
     });
   }
-  console.log(`Bootstrap terminé.\nProduction : ${state.environments.production.url}\nOuvrez cette URL, créez le mot de passe unique, puis ajoutez la clé PRIM dans Configuration > Clé PRIM.`);
+  console.log(`Bootstrap terminé.\nProduction : ${state.environments.production.url}\nOuvrez cette URL, créez le mot de passe unique, puis consultez Configuration > Mobilité. Aucune clé PRIM n’est requise.`);
   console.log("Pour les prochaines versions : cd Taniere && npm run update:deploy");
 }
 

@@ -53,6 +53,29 @@ export function pricePerSquareMeter(
   return `${Math.round(property.price_eur / property.surface_m2).toLocaleString("fr-FR")} €/m²`;
 }
 
+export function travelEstimationSummary(
+  travel: TravelDestination,
+): string | null {
+  const estimation = travel.estimation;
+  if (!estimation) return null;
+  const schedule =
+    estimation.schedule_type === "theoretical"
+      ? "Estimation théorique basée sur les horaires planifiés"
+      : "Horaires de base PRIM";
+  return [
+    schedule,
+    `contexte ${new Date(estimation.requested_at).toLocaleString("fr-FR")}`,
+    estimation.engine_version ? `moteur ${estimation.engine_version}` : null,
+    estimation.gtfs_version ? `GTFS ${estimation.gtfs_version}` : null,
+    estimation.osm_version ? `OSM ${estimation.osm_version}` : null,
+    estimation.data_valid_until
+      ? `validité jusqu’au ${new Date(estimation.data_valid_until).toLocaleDateString("fr-FR")}`
+      : null,
+  ]
+    .filter((value) => value !== null)
+    .join(" · ");
+}
+
 export function travelSummary(travel: TravelDestination): string {
   const duration =
     travel.duration_seconds === null

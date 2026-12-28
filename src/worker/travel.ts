@@ -1,6 +1,7 @@
 import type {
   GeocodeResult,
   LocationPrecision,
+  TravelEstimation,
   TravelMode,
 } from "../shared/types";
 import { destinationNameKey } from "../shared/validation";
@@ -37,9 +38,22 @@ export interface TravelResult {
   departure_at: string | null;
   arrival_at: string | null;
   error_message: string | null;
+  error_code?: string;
+  estimation?: TravelEstimation;
 }
 
-interface Coordinates {
+export interface MobilityProvider {
+  readonly providerKey: string;
+  readonly source: string;
+  searchAddress(query: string): Promise<GeocodeResult[]>;
+  computeMode(
+    message: TravelQueueMessage,
+    mode: TravelMode,
+  ): Promise<TravelResult>;
+  selectAddress?(results: GeocodeResult[], selectedId?: string): GeocodeResult;
+}
+
+export interface Coordinates {
   locationLatitude: number;
   locationLongitude: number;
   destinationLatitude: number;
@@ -135,7 +149,36 @@ function primFailure(diagnostic: PrimDiagnostic): DomainError {
   }
 }
 
-export class PrimService {
+export async function getTravelCoordinates(
+  env: Env,
+  message: TravelQueueMessage,
+): Promise<Coordinates | null> {
+  const row = await env.DB.prepare(
+    `SELECT l.latitude AS location_latitude, l.longitude AS location_longitude,
+    d.latitude AS destination_latitude, d.longitude AS destination_longitude
+    FROM property_locations l JOIN destinations d ON d.id = ?
+    WHERE l.id = ? AND l.status = 'current' AND d.version = ? AND d.active = 1
+    AND d.latitude IS NOT NULL AND d.longitude IS NOT NULL`,
+  )
+    .bind(
+      message.destination_id,
+      message.location_id,
+      message.destination_version,
+    )
+    .first<Row>();
+  if (!row) return null;
+  return {
+    locationLatitude: asNumber(row.location_latitude),
+    locationLongitude: asNumber(row.location_longitude),
+    destinationLatitude: asNumber(row.destination_latitude),
+    destinationLongitude: asNumber(row.destination_longitude),
+  };
+}
+
+export class PrimService implements MobilityProvider {
+  readonly providerKey = "prim:base_schedule";
+  readonly source = "prim";
+
   constructor(
     private readonly env: Env,
     private readonly repository: Repository,
@@ -257,7 +300,9 @@ export class PrimService {
       throw new ValidationError(
         "Recherche d’adresse de 3 à 200 caractères requise",
       );
-    const queryKey = await hashText(destinationNameKey(clean));
+    const queryKey = await hashText(
+      `${this.providerKey}:${destinationNameKey(clean)}`,
+    );
     const cached = await this.repository.getCachedGeocode(queryKey);
     if (cached) return cached;
     const payload = (await this.fetchPrim(
@@ -322,26 +367,7 @@ export class PrimService {
   private async coordinates(
     message: TravelQueueMessage,
   ): Promise<Coordinates | null> {
-    const row = await this.env.DB.prepare(
-      `SELECT l.latitude AS location_latitude, l.longitude AS location_longitude,
-      d.latitude AS destination_latitude, d.longitude AS destination_longitude
-      FROM property_locations l JOIN destinations d ON d.id = ?
-      WHERE l.id = ? AND l.status = 'current' AND d.version = ? AND d.active = 1
-      AND d.latitude IS NOT NULL AND d.longitude IS NOT NULL`,
-    )
-      .bind(
-        message.destination_id,
-        message.location_id,
-        message.destination_version,
-      )
-      .first<Row>();
-    if (!row) return null;
-    return {
-      locationLatitude: asNumber(row.location_latitude),
-      locationLongitude: asNumber(row.location_longitude),
-      destinationLatitude: asNumber(row.destination_latitude),
-      destinationLongitude: asNumber(row.destination_longitude),
-    };
+    return getTravelCoordinates(this.env, message);
   }
 
   async computeMode(
@@ -369,10 +395,11 @@ export class PrimService {
         status: "unavailable",
         error_message: "Version de localisation ou destination obsolète",
       };
+    const requestedAt = new Date().toISOString();
     const parameters = new URLSearchParams({
       from: `${coordinates.locationLongitude};${coordinates.locationLatitude}`,
       to: `${coordinates.destinationLongitude};${coordinates.destinationLatitude}`,
-      datetime: new Date().toISOString(),
+      datetime: requestedAt,
       datetime_represents: "departure",
       data_freshness: "base_schedule",
       count: "1",
@@ -403,6 +430,16 @@ export class PrimService {
         departure_at: navitiaDate(journey.departure_date),
         arrival_at: navitiaDate(journey.arrival_date),
         error_message: null,
+        estimation: {
+          provider: "prim",
+          schedule_type: "base_schedule",
+          requested_at: requestedAt,
+          engine_version: null,
+          gtfs_version: null,
+          osm_version: null,
+          data_valid_from: null,
+          data_valid_until: null,
+        },
       };
     } catch (error) {
       return {
@@ -413,43 +450,4 @@ export class PrimService {
       };
     }
   }
-}
-
-export async function consumeTravelMessage(
-  message: TravelQueueMessage,
-  env: Env,
-  repository: Repository,
-): Promise<void> {
-  const running = await repository.markTravelJobRunning(message.id);
-  if (!running) return;
-  const service = new PrimService(env, repository);
-  const results: TravelResult[] = [];
-  for (const mode of ["walk", "transit"] as TravelMode[]) {
-    const cached = await repository.getValidTravelResult(running, mode);
-    if (cached) {
-      results.push(cached);
-      continue;
-    }
-    const result = await service.computeMode(
-      { ...running, status: "running", attempts: running.attempts + 1 },
-      mode,
-    );
-    results.push(result);
-    await repository.recordTravelResult(
-      running,
-      result,
-      Number(env.TRAVEL_CACHE_TTL_SECONDS),
-    );
-  }
-  const failed = results.every((result) => result.status === "error");
-  const errors = results
-    .map((result) => result.error_message)
-    .filter(Boolean)
-    .join(" ; ")
-    .slice(0, 1000);
-  await env.DB.prepare(
-    "UPDATE travel_jobs SET status = ?, last_error = ?, updated_at = ? WHERE id = ?",
-  )
-    .bind(failed ? "failed" : "done", errors || null, now(), message.id)
-    .run();
 }

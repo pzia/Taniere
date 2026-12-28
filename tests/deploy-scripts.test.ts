@@ -22,6 +22,8 @@ const scripts = [
   "scripts/restore-d1.mjs",
   "scripts/smoke.mjs",
   "scripts/generate-credentials-kek.mjs",
+  "scripts/benchmark-mobility.mjs",
+  "scripts/mobility-benchmark-data.mjs",
 ];
 
 function node(args: string[]) {
@@ -43,6 +45,7 @@ describe("scripts de déploiement local", () => {
     "scripts/bootstrap.mjs",
     "scripts/update-and-deploy.mjs",
     "scripts/restore-d1.mjs",
+    "scripts/benchmark-mobility.mjs",
   ])("affiche l’aide de %s sans clonage, SSO ni déploiement", (script) => {
     const result = node([script, "--help"]);
     expect(result.status, result.stderr).toBe(0);

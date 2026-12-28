@@ -64,7 +64,7 @@ describe("coffre de la clé PRIM", () => {
     });
   });
 
-  it("enregistre via l’API authentifiée sans jamais renvoyer la clé", async () => {
+  it("désactive l’ancienne route PRIM en lecture et en écriture", async () => {
     const password = "mot-de-passe-test";
     env.AUTH_PASSWORD_HASH = await hashPassword(password);
     const auth = new AuthService(database.db, env);
@@ -79,34 +79,31 @@ describe("coffre de la clé PRIM", () => {
       .getSetCookie()
       .map((item) => item.split(";")[0])
       .join("; ");
-    const apiKey = "cle-prim-de-test-api";
-    const mutation = await handleApi(
-      new Request("https://taniere.test/api/integrations/prim", {
-        method: "POST",
-        headers: {
-          Cookie: cookie,
-          Origin: "https://taniere.test",
-          "Content-Type": "application/json",
-          "X-CSRF-Token": login.csrfToken,
-        },
-        body: JSON.stringify({ apiKey }),
-      }),
-      env,
-      {} as Repository,
-    );
-    expect(mutation.status).toBe(200);
-    expect(await mutation.text()).not.toContain(apiKey);
-    const status = await handleApi(
-      new Request("https://taniere.test/api/integrations/prim", {
-        headers: { Cookie: cookie },
-      }),
-      env,
-      {} as Repository,
-    );
-    const body = await status.text();
-    expect(JSON.parse(body)).toEqual({ configured: true, walkVerified: false });
-    expect(body).not.toContain(apiKey);
-    await expect(credentials.getPrimApiKey()).resolves.toBe(apiKey);
+    await expect(
+      handleApi(
+        new Request("https://taniere.test/api/integrations/prim", {
+          headers: { Cookie: cookie },
+        }),
+        env,
+        {} as Repository,
+      ),
+    ).rejects.toMatchObject({ status: 409, code: "prim_disabled" });
+    await expect(
+      handleApi(
+        new Request("https://taniere.test/api/integrations/prim", {
+          method: "POST",
+          headers: {
+            Cookie: cookie,
+            Origin: "https://taniere.test",
+            "Content-Type": "application/json",
+            "X-CSRF-Token": login.csrfToken,
+          },
+          body: JSON.stringify({ apiKey: "cle-prim-interdite" }),
+        }),
+        env,
+        {} as Repository,
+      ),
+    ).rejects.toMatchObject({ status: 409, code: "prim_disabled" });
   });
 
   it("utilise la clé déchiffrée pour l’appel PRIM", async () => {
@@ -130,5 +127,52 @@ describe("coffre de la clé PRIM", () => {
       Accept: "application/json",
       apikey: apiKey,
     });
+  });
+});
+
+describe("configuration de mobilité", () => {
+  it("expose les versions sans le jeton et désactive la saisie PRIM en mode BAN/MOTIS", async () => {
+    const password = "mot-de-passe-test";
+    env.AUTH_PASSWORD_HASH = await hashPassword(password);
+    env.TRAVEL_PROVIDER = "ban-motis";
+    env.MOTIS_BASE_URL = "https://motis.test";
+    env.MOTIS_API_TOKEN = "jeton-motis-de-test";
+    env.MOTIS_ENGINE_VERSION = "v2.11.4";
+    env.MOTIS_GTFS_VERSION = "gtfs-test";
+    env.MOTIS_OSM_VERSION = "osm-test";
+    env.GEOPF_DATA_VERSION = "2026-12-28";
+    const auth = new AuthService(database.db, env);
+    const login = await auth.login(
+      new Request("https://taniere.test/api/auth/login", {
+        method: "POST",
+        headers: { Origin: "https://taniere.test" },
+      }),
+      password,
+    );
+    const cookie = login.headers
+      .getSetCookie()
+      .map((item) => item.split(";")[0])
+      .join("; ");
+    const response = await handleApi(
+      new Request("https://taniere.test/api/integrations/mobility", {
+        headers: { Cookie: cookie },
+      }),
+      env,
+      {} as Repository,
+    );
+    const body = await response.text();
+    expect(response.status).toBe(200);
+    expect(JSON.parse(body)).toMatchObject({
+      provider: "ban-motis",
+      scheduleType: "theoretical",
+      motisConfigured: true,
+      versions: {
+        engine: "v2.11.4",
+        gtfs: "gtfs-test",
+        osm: "osm-test",
+        geoplateforme: "2026-12-28",
+      },
+    });
+    expect(body).not.toContain("jeton-motis-de-test");
   });
 });

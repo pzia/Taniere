@@ -2,7 +2,7 @@
 
 Application web mono-utilisateur, adaptive et installable pour rechercher des biens immobiliers à Paris, les comparer et suivre leurs temps de trajet. React/TypeScript/Vite/Leaflet côté client ; Worker Cloudflare, D1, Queues et Durable Object côté serveur ; serveur MCP Streamable HTTP pour Vibe.
 
-La [spécification initiale](docs/specifications/recherche-immobiliere-paris.md) est conservée comme archive historique 0.7. Le contrat applicable est API/docs 1.2.0 : l’[addendum du 28 décembre 2026](docs/specifications/addendum-2026-12-28.md) consolide les chambres incertaines, les valeurs sourcées, le salon, les doublons, le compte initial, le coffre PRIM et le déploiement local ; il prévaut en cas de contradiction. La [procédure de déploiement](docs/deployment.md) décrit les commandes à exécuter depuis le poste utilisateur.
+La [spécification initiale](docs/specifications/recherche-immobiliere-paris.md) est conservée comme archive historique 0.7. Le contrat applicable est API/docs 1.3.0 : l’[addendum du 28 décembre 2026](docs/specifications/addendum-2026-12-28.md) consolide les chambres incertaines, les valeurs sourcées, le salon, les doublons, le compte initial, la mobilité BAN/MOTIS et le déploiement local ; il prévaut en cas de contradiction. La [procédure de déploiement](docs/deployment.md) décrit les commandes à exécuter depuis le poste utilisateur.
 
 ## Fonctionnalités
 
@@ -19,25 +19,24 @@ La [spécification initiale](docs/specifications/recherche-immobiliere-paris.md)
 - Notes utilisateur et agent séparées, métadonnées typées, statuts et filtres sauvegardés dans D1.
 - Catalogue d’actions déclaratives personnalisé dans D1, propositions MCP idempotentes et revue utilisateur avant toute exécution allowlistée.
 - Création atomique du compte à la première connexion, sessions PBKDF2/CSRF et secrets MCP hashés avec rotation.
-- Clé PRIM saisie dans l’UI, chiffrée AES-GCM dans D1 avec une clé extérieure, jamais affichée ni journalisée.
+- PRIM désactivé : géocodage BAN, marche Géoplateforme et multimodal MOTIS auto-hébergé, avec estimations théoriques, versions de données et cache partitionné par fournisseur.
 - PWA avec service worker limité au socle statique ; `/api/*` et `/mcp` restent réseau uniquement.
 
 ## Démarrage local
 
-Prérequis : Node.js 22.12+, npm et Git. PRIM est nécessaire uniquement pour le géocodage et les trajets réels.
+Prérequis : Node.js 22.12+, npm et Git. BAN/Géoplateforme ne demande aucune clé. MOTIS reste à configurer séparément pour les trajets multimodaux.
 
 ```bash
 npm ci
 cp .dev.vars.example .dev.vars
-npm run secret:credentials-kek
 npm run db:migrate:local
 npm run build
 npm run dev
 ```
 
-Ouvrir `http://127.0.0.1:8787`, créer le mot de passe unique à la première connexion, puis saisir la clé PRIM dans `Configuration > Clé PRIM`. Aucun mot de passe ou secret PRIM n’est prédéfini. Les anciennes variables `AUTH_PASSWORD_HASH` et `PRIM_API_KEY` restent acceptées pour compatibilité, mais ne sont plus nécessaires.
+Ouvrir `http://127.0.0.1:8787` et créer le mot de passe unique à la première connexion. Aucune clé PRIM n’est demandée. `Configuration > Mobilité` affiche le fournisseur et les versions. Tant que `unversioned` ou l’absence de MOTIS est signalé, les calculs sont explicitement indisponibles ; il ne faut pas les présenter comme des estimations validées.
 
-`PRIM_WALK_VERIFIED=false` empêche de présenter un trajet multimodal comme un trajet piéton ; ne le passer à `true` qu’après validation des paramètres PRIM réels. Pour le développement SPA à chaud, `npm run dev:spa` sert aussi `http://127.0.0.1:5173` avec proxy `/api` et `/mcp`.
+La marche utilise uniquement Géoplateforme et le multimodal uniquement MOTIS, sans addition de durées. Pour le développement SPA à chaud, `npm run dev:spa` sert aussi `http://127.0.0.1:5173` avec proxy `/api` et `/mcp`.
 
 ### Connecteur MCP local
 
@@ -62,7 +61,7 @@ npm run db:migrate:local
 npm run build
 ```
 
-Les tests utilisent un vrai D1 Miniflare jetable. Ils couvrent aussi la syntaxe et l’aide des scripts de déploiement sans appel Cloudflare. Les appels PRIM sont simulés ou laissés explicitement indisponibles ; ils ne remplacent pas la recette PRIM/Vibe/Android sur un environnement HTTPS.
+Les tests utilisent un vrai D1 Miniflare jetable et des réponses BAN/MOTIS simulées. Ils couvrent aussi la syntaxe et l’aide des scripts sans appel Cloudflare. La CI ne dépend d’aucun service externe ; elle ne remplace pas la recette MOTIS/Vibe/Android sur l’infrastructure HTTPS cible.
 
 ## Bootstrap Cloudflare depuis votre poste
 
@@ -84,7 +83,7 @@ cd Taniere
 npm run bootstrap
 ```
 
-À la fin, ouvrir l’URL de production affichée, créer le compte unique et ajouter la clé PRIM dans l’UI. Le bootstrap ne crée aucun compte et aucun secret MCP automatique. Les identifiants non secrets sont dans `.cloudflare/state.json` ; les clés locales du coffre dans `.cloudflare/` doivent être conservées dans une sauvegarde privée.
+À la fin, ouvrir l’URL de production affichée et créer le compte unique. Aucune clé PRIM n’est nécessaire. Le bootstrap ne crée aucun compte, aucun secret MCP automatique et aucun service MOTIS. Les identifiants non secrets sont dans `.cloudflare/state.json` ; les clés locales du coffre dans `.cloudflare/` doivent être conservées dans une sauvegarde privée.
 
 ## Mise à jour et déploiement
 
@@ -97,11 +96,11 @@ npm run update:deploy
 
 La commande effectue `git pull --ff-only`, relais vers les nouveaux scripts si nécessaire, `npm ci`, tous les contrôles, un export D1 local dans `.cloudflare/backups/`, les migrations non destructives, le déploiement et le smoke test de préproduction, puis demande confirmation pour recommencer en production. Seul un échec du smoke déclenche un rollback Worker ; une migration D1 n’est jamais annulée automatiquement.
 
-La procédure complète, les fichiers locaux et le smoke authentifié optionnel sont dans [`docs/deployment.md`](docs/deployment.md). GitHub Actions exécute uniquement la CI ; aucun workflow de fusion ou de déploiement Cloudflare n’est conservé. Pour un 403 PRIM, suivre le [diagnostic assaini](docs/prim-diagnostics.md), sans copier de secret dans les journaux ou les tickets.
+La procédure complète, les fichiers locaux et le smoke authentifié optionnel sont dans [`docs/deployment.md`](docs/deployment.md). GitHub Actions exécute uniquement la CI ; aucun workflow de fusion ou de déploiement Cloudflare n’est conservé. Les preuves et limites du prototype BAN/MOTIS sont consignées dans [l’addendum, section 9](docs/specifications/addendum-2026-12-28.md#9-mobilitébanggéoplateformemotis--apidocs-130).
 
 ## Limites à recetter avant production
 
-- Paramètres PRIM de marche exclusive et quotas du compte réel.
+- Configuration MOTIS HTTPS authentifiée, versions réelles, import isolé et preuve de retour arrière en préproduction ; tant que ces étapes ne sont pas faites, les calculs restent explicitement indisponibles.
 - Connecteur MCP personnalisé dans Vibe Work web et application Android cible, avec MCP Inspector.
 - Installation PWA Chrome Android, raccourci Firefox Android et Web Share API/replis sur appareils réels.
 - Alertes Cloudflare, application de la rétention des exports locaux et protections de la branche `main`. La restauration D1 jetable est documentée dans [`docs/restore-d1.md`](docs/restore-d1.md), avec sa [preuve datée](docs/restore-evidence.md).
