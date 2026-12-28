@@ -2,6 +2,8 @@ import type {
   Author,
   AvailabilityStatus,
   BedroomStatus,
+  BusinessActionDefinitionOperation,
+  BusinessActionDefinitionStatus,
   BusinessActionStatus,
   BusinessActionTarget,
   LinkStatus,
@@ -83,9 +85,30 @@ export const businessActionStatusLabels: Record<BusinessActionStatus, string> =
     failed: "Échec",
   };
 
+export const businessActionDefinitionOperationLabels: Record<
+  BusinessActionDefinitionOperation,
+  string
+> = {
+  create: "Création",
+  update: "Modification",
+  set_active: "Activation ou désactivation",
+};
+
+export const businessActionDefinitionStatusLabels: Record<
+  BusinessActionDefinitionStatus,
+  string
+> = {
+  proposed: "Proposée",
+  applied: "Appliquée",
+  rejected: "Refusée",
+};
+
 const businessActionAuditLabels: Record<string, string> = {
   catalog_created: "Action créée",
   catalog_updated: "Action modifiée",
+  definition_proposed: "Définition proposée",
+  definition_applied: "Définition appliquée",
+  definition_rejected: "Définition refusée",
 };
 
 export function businessActionStatusLabel(status: string): string {

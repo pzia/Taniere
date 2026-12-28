@@ -394,9 +394,33 @@ export interface BusinessActionProposal {
   error_message: string | null;
 }
 
+export type BusinessActionDefinitionOperation =
+  "create" | "update" | "set_active";
+export type BusinessActionDefinitionStatus =
+  "proposed" | "applied" | "rejected";
+
+export interface BusinessActionDefinitionProposal {
+  id: string;
+  operation: BusinessActionDefinitionOperation;
+  action_key: string;
+  action_version: number | null;
+  definition: Record<string, unknown>;
+  justification: string;
+  status: BusinessActionDefinitionStatus;
+  version: number;
+  proposed_by: Author;
+  created_at: string;
+  updated_at: string;
+  reviewed_by: Author | null;
+  reviewed_at: string | null;
+  review_note: string | null;
+  idempotency_key: string;
+}
+
 export interface BusinessActionAudit {
   id: string;
   proposal_id: string | null;
+  definition_proposal_id: string | null;
   action_key: string;
   action_version: number;
   status: string;

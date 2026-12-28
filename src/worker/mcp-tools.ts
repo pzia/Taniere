@@ -123,6 +123,21 @@ const read = (topic: string) =>
 const write = (topic: string) =>
   `Écriture soumise à approbation utilisateur. Lire le guide ${topic} avant usage. Erreurs structurées ; ne jamais transformer une erreur en succès.`;
 
+const businessDefinitionFields = {
+  key: { type: "string", minLength: 1, maxLength: 120 },
+  name: { type: "string", minLength: 1, maxLength: 120 },
+  description: { type: "string", minLength: 1, maxLength: 2000 },
+  target: { type: "string", enum: ["property", "global"] },
+  parameter_schema: {
+    type: "object",
+    description: "JSON Schema strict validé par le serveur",
+    additionalProperties: true,
+  },
+  active: { type: "boolean" },
+  justification: { type: "string", minLength: 1, maxLength: 2000 },
+  idempotency_key: { type: "string", minLength: 8, maxLength: 200 },
+};
+
 export const MCP_TOOL_DEFINITIONS: McpToolDefinition[] = [
   {
     name: "get_agent_documentation",
@@ -531,6 +546,82 @@ export const MCP_TOOL_DEFINITIONS: McpToolDefinition[] = [
     inputSchema: {
       type: "object",
       properties: { include_inactive: { type: "boolean", default: false } },
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "propose_business_action_creation",
+    description: `${write("properties")} Propose uniquement la création d’une définition. Aucun changement du catalogue avant revue utilisateur dans l’application. L’agent ne choisit aucun exécuteur et ne peut ni approuver ni exécuter.`,
+    inputSchema: {
+      type: "object",
+      properties: { ...businessDefinitionFields },
+      required: [
+        "key",
+        "name",
+        "description",
+        "target",
+        "parameter_schema",
+        "active",
+        "justification",
+        "idempotency_key",
+      ],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "propose_business_action_update",
+    description: `${write("properties")} Propose une nouvelle version d’une définition avec clé et version exactes. L’exécuteur allowlisté est préservé et ne peut pas être modifié par l’agent. Application uniquement après revue utilisateur.`,
+    inputSchema: {
+      type: "object",
+      properties: { ...businessDefinitionFields, version },
+      required: [
+        "key",
+        "name",
+        "description",
+        "target",
+        "parameter_schema",
+        "active",
+        "version",
+        "justification",
+        "idempotency_key",
+      ],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "propose_business_action_activation",
+    description: `${write("properties")} Propose l’activation ou la désactivation d’une version exacte. Ne change rien avant revue utilisateur et ne modifie ni schéma ni exécuteur.`,
+    inputSchema: {
+      type: "object",
+      properties: {
+        key: businessDefinitionFields.key,
+        version,
+        active: businessDefinitionFields.active,
+        justification: businessDefinitionFields.justification,
+        idempotency_key: businessDefinitionFields.idempotency_key,
+      },
+      required: [
+        "key",
+        "version",
+        "active",
+        "justification",
+        "idempotency_key",
+      ],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "list_business_action_definition_proposals",
+    description: `${read("properties")} Liste les propositions de création, modification ou activation et leurs statuts proposed, applied ou rejected. Lecture seule, sans droit de revue.`,
+    inputSchema: {
+      type: "object",
+      properties: {
+        status: {
+          type: "string",
+          enum: ["proposed", "applied", "rejected"],
+        },
+        action_key: { type: "string", minLength: 1, maxLength: 120 },
+      },
       additionalProperties: false,
     },
   },

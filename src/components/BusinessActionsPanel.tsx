@@ -3,6 +3,8 @@ import type { FormEvent } from "react";
 import { api, errorMessage } from "../api";
 import {
   authorLabels,
+  businessActionDefinitionOperationLabels,
+  businessActionDefinitionStatusLabels,
   businessActionStatusLabel,
   businessActionStatusLabels,
   businessActionTargetLabels,
@@ -10,6 +12,7 @@ import {
 import type {
   BusinessAction,
   BusinessActionAudit,
+  BusinessActionDefinitionProposal,
   BusinessActionProposal,
 } from "../shared/types";
 
@@ -29,6 +32,9 @@ const defaultSchema = JSON.stringify(
 export function BusinessActionsPanel() {
   const [actions, setActions] = useState<BusinessAction[]>([]);
   const [proposals, setProposals] = useState<BusinessActionProposal[]>([]);
+  const [definitionProposals, setDefinitionProposals] = useState<
+    BusinessActionDefinitionProposal[]
+  >([]);
   const [editing, setEditing] = useState<BusinessAction | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -36,14 +42,19 @@ export function BusinessActionsPanel() {
   const reload = useCallback(async () => {
     setError("");
     try {
-      const [actionResult, proposalResult] = await Promise.all([
-        api<{ actions: BusinessAction[] }>("/api/business-actions"),
-        api<{ proposals: BusinessActionProposal[] }>(
-          "/api/business-action-proposals",
-        ),
-      ]);
+      const [actionResult, proposalResult, definitionResult] =
+        await Promise.all([
+          api<{ actions: BusinessAction[] }>("/api/business-actions"),
+          api<{ proposals: BusinessActionProposal[] }>(
+            "/api/business-action-proposals",
+          ),
+          api<{ proposals: BusinessActionDefinitionProposal[] }>(
+            "/api/business-action-definition-proposals",
+          ),
+        ]);
       setActions(actionResult.actions);
       setProposals(proposalResult.proposals);
+      setDefinitionProposals(definitionResult.proposals);
     } catch (caught) {
       setError(errorMessage(caught));
     } finally {
@@ -61,9 +72,9 @@ export function BusinessActionsPanel() {
         <div>
           <h3>Actions métiers et revue</h3>
           <p className="muted">
-            L’agent propose une intention. Seul l’utilisateur peut
-            l’administrer, l’accepter, la modifier, la refuser ou déclencher son
-            exécution.
+            L’agent propose une intention ou une définition. Seul l’utilisateur
+            peut l’administrer, l’accepter, la modifier, la refuser ou
+            déclencher son exécution.
           </p>
         </div>
         <button type="button" onClick={() => void reload()}>
@@ -123,6 +134,23 @@ export function BusinessActionsPanel() {
             ))}
           </section>
           <section className="stack-form">
+            <h4>
+              Définitions proposées par l’agent ({definitionProposals.length})
+            </h4>
+            {definitionProposals.length === 0 && (
+              <p className="muted">
+                Aucune proposition de création, modification ou activation.
+              </p>
+            )}
+            {definitionProposals.map((proposal) => (
+              <DefinitionProposalCard
+                key={`${proposal.id}-${proposal.version}`}
+                proposal={proposal}
+                onChanged={reload}
+              />
+            ))}
+          </section>
+          <section className="stack-form">
             <h4>Propositions à revoir ({proposals.length})</h4>
             {proposals.length === 0 && (
               <p className="muted">Aucune proposition enregistrée.</p>
@@ -142,6 +170,137 @@ export function BusinessActionsPanel() {
         </>
       )}
     </div>
+  );
+}
+
+export function DefinitionProposalCard({
+  proposal,
+  onChanged,
+}: {
+  proposal: BusinessActionDefinitionProposal;
+  onChanged: () => Promise<void>;
+}) {
+  const [reviewNote, setReviewNote] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [audit, setAudit] = useState<BusinessActionAudit[] | null>(null);
+
+  const review = async (action: "accept" | "reject") => {
+    setBusy(true);
+    setError("");
+    try {
+      await api(
+        `/api/business-action-definition-proposals/${proposal.id}/review`,
+        {
+          method: "POST",
+          body: {
+            version: proposal.version,
+            action,
+            ...(reviewNote.trim() ? { review_note: reviewNote.trim() } : {}),
+          },
+        },
+      );
+      setReviewNote("");
+      await onChanged();
+    } catch (caught) {
+      setError(errorMessage(caught));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const showAudit = async () => {
+    setError("");
+    try {
+      const result = await api<{ audit: BusinessActionAudit[] }>(
+        `/api/business-action-audit?definition_proposal_id=${proposal.id}`,
+      );
+      setAudit(result.audit);
+    } catch (caught) {
+      setError(errorMessage(caught));
+    }
+  };
+
+  return (
+    <article className="card stack-form">
+      <div className="section-header">
+        <div>
+          <h4>
+            {businessActionDefinitionOperationLabels[proposal.operation]} ·{" "}
+            {proposal.action_key}
+          </h4>
+          <p>
+            Statut{" "}
+            <strong>
+              {businessActionDefinitionStatusLabels[proposal.status]}
+            </strong>{" "}
+            · par {authorLabels[proposal.proposed_by]}
+          </p>
+        </div>
+        <button type="button" onClick={() => void showAudit()}>
+          Audit
+        </button>
+      </div>
+      <p>{proposal.justification}</p>
+      <p className="muted">
+        Version de la proposition {proposal.version} · version de l’action{" "}
+        {proposal.action_version ?? "nouvelle"}
+      </p>
+      <details className="technical-details">
+        <summary>Définition proposée</summary>
+        <pre>{JSON.stringify(proposal.definition, null, 2)}</pre>
+      </details>
+      {proposal.status === "proposed" && (
+        <label>
+          Note de revue (facultative)
+          <textarea
+            rows={3}
+            maxLength={1000}
+            value={reviewNote}
+            onChange={(event) => setReviewNote(event.target.value)}
+          />
+        </label>
+      )}
+      {proposal.review_note && <p>Note de revue : {proposal.review_note}</p>}
+      {proposal.status === "proposed" && (
+        <div className="button-row">
+          <button
+            type="button"
+            className="primary"
+            disabled={busy}
+            onClick={() => void review("accept")}
+          >
+            Appliquer la définition
+          </button>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => void review("reject")}
+          >
+            Refuser
+          </button>
+        </div>
+      )}
+      {audit && (
+        <div>
+          <h5>Journal d’audit</h5>
+          <ul>
+            {audit.map((entry) => (
+              <li key={entry.id}>
+                {entry.created_at} · {authorLabels[entry.author]} ·{" "}
+                {businessActionStatusLabel(entry.status)}
+                <pre>{JSON.stringify(entry.details, null, 2)}</pre>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {error && (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      )}
+    </article>
   );
 }
 

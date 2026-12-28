@@ -818,18 +818,30 @@ export class BusinessActionService {
 
   async listBusinessActionAudit(
     proposalId?: string,
+    definitionProposalId?: string,
   ): Promise<BusinessActionAudit[]> {
+    const conditions: string[] = [];
+    const bindings: unknown[] = [];
+    if (proposalId) {
+      conditions.push("proposal_id = ?");
+      bindings.push(proposalId);
+    }
+    if (definitionProposalId) {
+      conditions.push("definition_proposal_id = ?");
+      bindings.push(definitionProposalId);
+    }
     const result = await this.db
       .prepare(
         `SELECT * FROM business_action_audit ${
-          proposalId ? "WHERE proposal_id = ?" : ""
+          conditions.length ? `WHERE ${conditions.join(" AND ")}` : ""
         } ORDER BY created_at, id LIMIT 200`,
       )
-      .bind(...(proposalId ? [proposalId] : []))
+      .bind(...bindings)
       .all<Row>();
     return (result.results ?? []).map((row) => ({
       id: asString(row.id),
       proposal_id: asNullableString(row.proposal_id),
+      definition_proposal_id: asNullableString(row.definition_proposal_id),
       action_key: asString(row.action_key),
       action_version: asNumber(row.action_version),
       status: asString(row.status),

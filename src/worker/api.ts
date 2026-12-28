@@ -1,6 +1,8 @@
 import { z } from "zod";
 import {
   businessActionCreateSchema,
+  businessActionDefinitionFilterSchema,
+  businessActionDefinitionReviewSchema,
   businessActionExecuteSchema,
   businessActionProposalFilterSchema,
   businessActionReviewSchema,
@@ -29,6 +31,7 @@ import {
 } from "../shared/validation";
 import { AddressEnrichmentService } from "./address-enrichment";
 import { AuthService } from "./auth";
+import { BusinessActionDefinitionService } from "./business-action-definitions";
 import { BusinessActionService } from "./business-actions";
 import { CredentialService } from "./credentials";
 import { DomainError, NotFoundError, ValidationError } from "./errors";
@@ -142,6 +145,10 @@ export async function handleApi(
     env.DB,
     repository,
     addressEnrichment,
+  );
+  const businessActionDefinitions = new BusinessActionDefinitionService(
+    env.DB,
+    businessActions,
   );
   const parts = segments(request);
   const path = `/${parts.join("/")}`;
@@ -347,6 +354,39 @@ export async function handleApi(
       ),
     });
   }
+  if (path === "/api/business-action-definition-proposals") {
+    method(request, "GET");
+    const query = new URL(request.url).searchParams;
+    const filter = parseWithSchema(
+      {
+        status: query.get("status") ?? undefined,
+        action_key: query.get("action_key") ?? undefined,
+      },
+      businessActionDefinitionFilterSchema,
+    );
+    return json({
+      proposals:
+        await businessActionDefinitions.listBusinessActionDefinitionProposals(
+          filter,
+        ),
+    });
+  }
+  if (
+    parts[1] === "business-action-definition-proposals" &&
+    parts[2] &&
+    parts[3] === "review" &&
+    parts.length === 4
+  ) {
+    method(request, "POST");
+    return json({
+      proposal:
+        await businessActionDefinitions.reviewBusinessActionDefinitionProposal(
+          uuid(parts[2]),
+          await readValidated(request, businessActionDefinitionReviewSchema),
+          "user",
+        ),
+    });
+  }
   if (path === "/api/business-action-proposals") {
     method(request, "GET");
     const query = new URL(request.url).searchParams;
@@ -399,10 +439,13 @@ export async function handleApi(
   }
   if (path === "/api/business-action-audit") {
     method(request, "GET");
-    const proposalId = new URL(request.url).searchParams.get("proposal_id");
+    const query = new URL(request.url).searchParams;
+    const proposalId = query.get("proposal_id");
+    const definitionProposalId = query.get("definition_proposal_id");
     return json({
       audit: await businessActions.listBusinessActionAudit(
         proposalId ? uuid(proposalId) : undefined,
+        definitionProposalId ? uuid(definitionProposalId) : undefined,
       ),
     });
   }
