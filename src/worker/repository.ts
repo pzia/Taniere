@@ -169,6 +169,7 @@ export class Repository {
       property_id: asString(row.property_id),
       author: asString(row.author) as Author,
       url_id: asNullableString(row.url_id),
+      detection_id: asNullableString(row.detection_id),
       url: asString(row.url),
       position: asNumber(row.position),
       caption: asNullableString(row.caption),
@@ -1806,6 +1807,30 @@ export class Repository {
           "L’annonce de la photo n’appartient pas au bien",
         );
     }
+    if (input.detection_id) {
+      const detection = await this.db
+        .prepare(
+          "SELECT property_id, response_json FROM listing_photo_detections WHERE id = ?",
+        )
+        .bind(input.detection_id)
+        .first<Row>();
+      if (!detection || asString(detection.property_id) !== propertyId) {
+        throw new ValidationError(
+          "La détection de photos n’appartient pas à ce bien",
+        );
+      }
+      const result = parseJson<{ candidates?: Array<{ url?: unknown }> }>(
+        detection.response_json,
+        {},
+      );
+      if (
+        !result.candidates?.some((candidate) => candidate.url === input.url)
+      ) {
+        throw new ValidationError(
+          "L’URL ne figure pas parmi les candidats de la détection",
+        );
+      }
+    }
     const duplicate = await this.db
       .prepare(
         "SELECT id FROM property_photos WHERE property_id = ? AND url = ?",
@@ -1838,8 +1863,8 @@ export class Repository {
       this.db
         .prepare(
           `INSERT INTO property_photos (
-            id, property_id, author, url_id, url, position, caption, created_at
-          ) SELECT ?, ?, ?, ?, ?, ?, ?, ?
+            id, property_id, author, url_id, detection_id, url, position, caption, created_at
+          ) SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?
           WHERE EXISTS (SELECT 1 FROM properties WHERE id = ? AND version = ?)`,
         )
         .bind(
@@ -1847,6 +1872,7 @@ export class Repository {
           propertyId,
           options.author ?? "user",
           input.url_id,
+          input.detection_id ?? null,
           input.url,
           input.position,
           input.caption,
@@ -1868,6 +1894,23 @@ export class Repository {
               selected_at = excluded.selected_at`,
           )
           .bind(propertyId, id, timestamp, propertyId, input.version),
+      );
+    }
+    if (input.detection_id) {
+      statements.push(
+        this.db
+          .prepare(
+            `UPDATE listing_photo_detections
+            SET confirmed_at = COALESCE(confirmed_at, ?),
+              confirmed_by = COALESCE(confirmed_by, ?)
+            WHERE id = ? AND property_id = ?`,
+          )
+          .bind(
+            timestamp,
+            options.author ?? "user",
+            input.detection_id,
+            propertyId,
+          ),
       );
     }
     statements.push(

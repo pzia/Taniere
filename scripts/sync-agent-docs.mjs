@@ -5,11 +5,11 @@ import { fileURLToPath } from "node:url";
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const topics = {
   overview: ["get_agent_documentation", "list_properties", "get_property"],
-  properties: ["create_property", "update_property", "propose_metadata_definition", "list_metadata_definitions", "set_property_metadata", "add_listing_observation", "propose_property_merge", "list_property_merge_proposals", "list_business_actions", "propose_business_action_creation", "propose_business_action_update", "propose_business_action_activation", "list_business_action_definition_proposals", "propose_business_action", "list_business_action_proposals"],
+  properties: ["create_property", "update_property", "propose_metadata_definition", "list_metadata_definitions", "set_property_metadata", "add_listing_observation", "propose_property_merge", "list_property_merge_proposals", "detect_listing_photo_urls", "list_business_actions", "propose_business_action_creation", "propose_business_action_update", "propose_business_action_activation", "list_business_action_definition_proposals", "propose_business_action", "list_business_action_proposals"],
   search: ["search_properties", "list_destinations"],
-  locations: ["search_address", "update_property_location", "propose_address_enrichment", "recompute_travel_times", "add_property_photo", "set_property_cover_photo", "list_destinations"],
+  locations: ["search_address", "update_property_location", "propose_address_enrichment", "recompute_travel_times", "detect_listing_photo_urls", "add_property_photo", "set_property_cover_photo", "list_destinations"],
   notes: ["update_agent_notes", "add_property_comment", "get_property"],
-  errors: ["get_agent_documentation"],
+  errors: ["get_agent_documentation", "detect_listing_photo_urls"],
   changelog: ["get_agent_documentation"],
 };
 

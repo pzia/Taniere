@@ -10,6 +10,12 @@ Les identifiants UUID et numériques sont immuables. `create_property` exige une
 
 Une métadonnée ne reçoit une valeur que si sa définition est `active`. `set_property_metadata` exige `source = "agent"`, la version lue et une valeur compatible avec le type. `propose_metadata_definition` crée toujours une définition `proposed` soumise à validation utilisateur. Respecter le type, l’unité et les valeurs d’énumération. `storage.cellar` et `bathroom.type` sont des métadonnées typées actives.
 
+## Photos et détection dans les annonces
+
+`detect_listing_photo_urls` et la route authentifiée `POST /api/properties/:id/photo-detections` lisent le HTML public d’une annonce à la demande explicite de l’utilisateur. Ils retournent des candidats sourcés sans modifier le bien, ses photos ou sa couverture. La détection est idempotente ; seul l’utilisateur confirme dans l’UI les candidats à enregistrer via les API photos existantes avec le `detection_id`, puis choisit séparément la couverture.
+
+Le service applique une blacklist intégrée aux destinations locales, privées, de métadonnées et sensibles, impose HTTPS et contrôle chaque redirection, avec timeouts et limites de taille. `LISTING_PHOTO_BLOCKED_DOMAINS` ajoute des domaines à bloquer ; ce n’est pas une whitelist. L’ajout direct `add_property_photo` ne valide toujours pas le MIME, la taille ou la disponibilité distante de l’image.
+
 ## Catalogue d’actions métiers
 
 `list_business_actions` lit le catalogue D1 à chaque appel : une action activée dans `Configuration > Actions métiers` est donc visible sans nouveau déploiement. Chaque action possède une clé stable, une cible `property` ou `global`, un schéma JSON de paramètres, une version et un état actif/inactif. Le schéma accepte un sous-ensemble strict d’objets, scalaires et tableaux ; les clés inconnues, le code, les URLs d’exécution, les secrets et les permissions sont refusés.

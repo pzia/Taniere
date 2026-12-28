@@ -292,6 +292,7 @@ const photoUrlSchema = z
 export const photoInputSchema = z
   .object({
     url_id: z.string().uuid().nullable().optional().default(null),
+    detection_id: z.string().uuid().nullable().optional(),
     url: photoUrlSchema,
     caption: z.string().trim().min(1).max(500),
     position: z.number().int().min(0).max(1000).optional().default(0),
@@ -318,6 +319,16 @@ export const photoSelectionSchema = z
 export const agentPhotoSelectionSchema = photoSelectionSchema.extend({
   id: z.string().uuid(),
 });
+
+export const listingPhotoDetectionSchema = z
+  .object({
+    id: z.string().uuid(),
+    url: photoUrlSchema,
+    url_id: z.string().uuid().nullable().optional().default(null),
+    max_urls: z.number().int().min(1).max(50).optional().default(20),
+    idempotency_key: z.string().trim().min(8).max(200),
+  })
+  .strict();
 
 export const locationInputSchema = z
   .object({

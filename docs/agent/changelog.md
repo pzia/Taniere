@@ -1,5 +1,11 @@
 # Journal des changements du guide
 
+## docs 1.8.0 — API 1.8.0 — 2026-12-28
+
+- `detect_listing_photo_urls` et `POST /api/properties/:id/photo-detections` proposent des URL candidates depuis le HTML public d’une annonce, sans modifier le bien ni les photos.
+- La détection applique une blacklist réseau intégrée (loopback, adresses privées, métadonnées et domaines sensibles), HTTPS, timeouts, limites de taille et validation de chaque redirection. `LISTING_PHOTO_BLOCKED_DOMAINS` ajoute des domaines à bloquer ; il ne s’agit pas d’une whitelist.
+- La confirmation dans l’UI enregistre uniquement les candidats sélectionnés via les API photos existantes, avec `detection_id`. L’ajout direct d’une photo ne valide toujours pas son MIME, sa taille ou sa disponibilité distante.
+
 ## docs 1.7.0 — API 1.7.0 — 2026-12-28
 
 - Ajout de `propose_business_action_creation`, `propose_business_action_update`, `propose_business_action_activation` et `list_business_action_definition_proposals`, portant le MCP à 28 outils statiques. Ces outils créent ou lisent des propositions, sans droit d’approbation ou d’exécution.

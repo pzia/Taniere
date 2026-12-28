@@ -65,6 +65,7 @@ export class PropertyPhotoService {
         {
           version: valid.version,
           url_id: valid.url_id,
+          detection_id: valid.detection_id,
           url: valid.url,
           caption: valid.caption,
           position: valid.position,

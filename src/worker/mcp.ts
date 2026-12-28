@@ -15,7 +15,9 @@ import { BusinessActionDefinitionService } from "./business-action-definitions";
 import { BusinessActionService } from "./business-actions";
 import { DomainError, ValidationError } from "./errors";
 import { json, parseWithSchema, readJson } from "./http";
+import { ListingPhotoDetectionService } from "./listing-photo-detection";
 import { MCP_TOOL_DEFINITIONS } from "./mcp-tools";
+import { parseBlockedDomains } from "./network-guard";
 import { PropertyPhotoService } from "./property-photos";
 import type { Env } from "./env";
 import { createMobilityProvider } from "./mobility";
@@ -27,6 +29,7 @@ import {
   agentPropertyCreateSchema,
   agentPropertyUpdateSchema,
   commentInputSchema,
+  listingPhotoDetectionSchema,
   listingObservationSchema,
   metadataValueSchema,
   mergeProposalInputSchema,
@@ -104,6 +107,13 @@ async function callTool(
     businessActions,
   );
   const propertyPhotos = new PropertyPhotoService(env.DB, repository);
+  const listingPhotoDetections = new ListingPhotoDetectionService(
+    env.DB,
+    repository,
+    {
+      blockedDomains: parseBlockedDomains(env.LISTING_PHOTO_BLOCKED_DOMAINS),
+    },
+  );
   switch (name) {
     case "get_agent_documentation": {
       const { topic } = parseWithSchema(
@@ -255,6 +265,15 @@ async function callTool(
     }
     case "propose_address_enrichment": {
       return withDocs(await addressEnrichment.propose(args), env);
+    }
+    case "detect_listing_photo_urls": {
+      const input = parseWithSchema(args, listingPhotoDetectionSchema);
+      return withDocs(
+        {
+          detection: await listingPhotoDetections.detect(input, "agent"),
+        },
+        env,
+      );
     }
     case "add_property_photo": {
       return withDocs(await propertyPhotos.add(args), env);

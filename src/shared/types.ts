@@ -58,6 +58,30 @@ export interface PropertyPhoto {
   caption: string | null;
   is_significant: boolean;
   created_at: string;
+  detection_id?: string | null;
+}
+
+export interface ListingPhotoCandidate {
+  url: string;
+  page_url: string;
+  alt: string | null;
+  position: number;
+  width: number | null;
+  height: number | null;
+}
+
+export interface ListingPhotoDetectionResult {
+  detection_id: string;
+  property_id: string;
+  url_id: string | null;
+  source_url: string;
+  final_url: string;
+  http_status: number;
+  detected_at: string;
+  author: Author;
+  warnings: string[];
+  candidates: ListingPhotoCandidate[];
+  replayed: boolean;
 }
 
 export interface PropertyLocation {

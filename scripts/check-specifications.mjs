@@ -10,7 +10,7 @@ const [initial, addendum, readme, deployment] = await Promise.all([
 
 const required = [
   [initial, "**Version :** 0.7 — archive historique", "statut historique de la spécification initiale"],
-  [initial, "## Contrat applicable — API/docs 1.7.0", "contrat courant 1.7.0"],
+  [initial, "## Contrat applicable — API/docs 1.8.0", "contrat courant 1.8.0"],
   [initial, "`bedrooms` est nullable", "chambres nullable"],
   [initial, "`listing_observations`", "observations sourcées"],
   [initial, "non destructive", "fusions non destructives"],
@@ -19,10 +19,12 @@ const required = [
   [addendum, "`property_merge_proposals`", "règle des fusions dans l’addendum"],
   [addendum, "## 13. Partage ciblé et permaliens", "partage ciblé dans l’addendum"],
   [addendum, "## 14. Administration proposée des actions métiers", "administration proposée des actions dans l’addendum"],
+  [addendum, "## 15. Détection des photos d’annonces", "détection des photos d’annonces dans l’addendum"],
+  [addendum, "blacklist", "blacklist réseau dans l’addendum"],
   [addendum, "PRIM est le fournisseur unique", "mobilité PRIM dans l’addendum"],
   [addendum, "sans R2", "sauvegardes locales dans l’addendum"],
   [readme, "archive historique 0.7", "lien vers l’archive dans le README"],
-  [readme, "contrat applicable est API/docs 1.7.0", "version courante dans le README"],
+  [readme, "contrat applicable est API/docs 1.8.0", "version courante dans le README"],
   [deployment, "npm run update:deploy", "commande de mise à jour documentée"],
 ];
 
@@ -39,4 +41,4 @@ for (const [content, link, label] of [
   if (!content.includes(link)) throw new Error(`Lien documentaire absent : ${label}`);
 }
 
-console.log("Specifications alignées : archive 0.7, contrat 1.7.0 et liens de déploiement valides.");
+console.log("Specifications alignées : archive 0.7, contrat 1.8.0 et liens de déploiement valides.");

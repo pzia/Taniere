@@ -14,6 +14,7 @@ import {
   destinationInputSchema,
   destinationUpdateSchema,
   listingObservationSchema,
+  listingPhotoDetectionSchema,
   locationReviewSchema,
   mergeProposalInputSchema,
   mergeProposalReviewSchema,
@@ -35,6 +36,8 @@ import { BusinessActionDefinitionService } from "./business-action-definitions";
 import { BusinessActionService } from "./business-actions";
 import { CredentialService } from "./credentials";
 import { DomainError, NotFoundError, ValidationError } from "./errors";
+import { ListingPhotoDetectionService } from "./listing-photo-detection";
+import { parseBlockedDomains } from "./network-guard";
 import type { Env } from "./env";
 import { json, parseWithSchema, readValidated } from "./http";
 import type { Repository } from "./repository";
@@ -149,6 +152,13 @@ export async function handleApi(
   const businessActionDefinitions = new BusinessActionDefinitionService(
     env.DB,
     businessActions,
+  );
+  const listingPhotoDetections = new ListingPhotoDetectionService(
+    env.DB,
+    repository,
+    {
+      blockedDomains: parseBlockedDomains(env.LISTING_PHOTO_BLOCKED_DOMAINS),
+    },
   );
   const parts = segments(request);
   const path = `/${parts.join("/")}`;
@@ -290,6 +300,18 @@ export async function handleApi(
         { property: await repository.addLocation(propertyId, input, "user") },
         201,
       );
+    }
+    if (action === "photo-detections" && parts.length === 4) {
+      method(request, "POST");
+      const input = await readValidated(
+        request,
+        listingPhotoDetectionSchema.omit({ id: true }),
+      );
+      const detection = await listingPhotoDetections.detect(
+        { ...input, id: propertyId },
+        "user",
+      );
+      return json({ detection }, detection.replayed ? 200 : 201);
     }
     if (action === "photos" && parts.length === 4) {
       if (request.method === "GET") {
