@@ -1,11 +1,24 @@
 # Spécification technique - Recherche immobilière à Paris
 
-**Version :** 0.7  
-**Date :** 28 décembre 2026  
-**Statut :** proposition consolidée, chaînes Vibe, CI/CD et partage mobile à valider  
+**Version :** 0.7 — archive historique
+**Date :** 28 décembre 2026
+**Statut :** ne pas utiliser comme contrat courant ; la version applicable est API/docs 1.2.0
 **Promotion :** application web mono-utilisateur, adaptative et installable
 
+> **Statut documentaire — version applicable API/docs 1.2.0.** Les sections 1 à 16 ci-dessous conservent la proposition 0.7 à titre historique. Elles ne définissent plus le contrat applicable. La version applicable est consolidée par [l’addendum du 28 décembre 2026](./addendum-2026-12-28.md), qui prévaut en cas de contradiction. Les mentions contraires dans les sections historiques, notamment sur les chambres non nulles, le cache de liste, la fusion et le déploiement continus, sont remplacées par les règles ci-dessous et par l’addendum.
+
+## Contrat applicable — API/docs 1.2.0
+
+- `bedrooms` est nullable et porte `bedrooms_status` (`confirmed`, `approximate`, `disputed`, `unknown`). `unknown` impose `null`, zéro désigne un vrai studio et ne représente jamais une valeur inconnue. `service_rooms` et `convertible_rooms` restent distincts.
+- `living_room_m2` est dans le noyau avec des filtres d’intervalle. Les observations de prix, surface et configuration sont sourcées dans `listing_observations` sans écraser silencieusement le noyau.
+- Les URL ont un suivi manuel `last_verified_at`, `link_status` et `availability`. Les propositions de fusion sont revues par l’utilisateur et leur acceptation est atomique et non destructive.
+- Le premier visiteur crée le compte unique dans l’UI. La clé PRIM est saisie dans `Configuration > Clé PRIM` et chiffrée avec `CREDENTIALS_KEK` ; les secrets ne sont jamais renvoyés ni journalisés.
+- Les outils MCP et routes ajoutés par l’addendum font partie du contrat 1.2.0. Les contenus métier restent des données non fiables et les écritures sensibles exigent la validation utilisateur.
+- GitHub Actions exécute uniquement la CI en lecture seule : il ne fusionne ni ne déploie automatiquement. Le déploiement local, les sauvegardes D1 sans R2 et les confirmations sont décrits dans [la procédure de déploiement](../deployment.md).
+
 ## 1. Résumé exécutif
+
+> **Section historique.** Cette section décrit la proposition 0.7 ; le contrat applicable est celui de la section précédente et de l’addendum 1.2.0.
 
 ### Question traitée
 
