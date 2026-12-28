@@ -510,6 +510,36 @@ h3 {
   color: var(--muted);
   font-size: 0.9rem;
 }
+.property-primary {
+  font-weight: 700;
+}
+.property-card > .primary {
+  margin: 0.35rem 0 0.55rem;
+}
+.travel-list.concise {
+  display: grid;
+  gap: 0.3rem;
+  padding-left: 1.1rem;
+  font-size: 0.86rem;
+}
+.travel-list.concise li,
+.listing-summary-list {
+  overflow-wrap: anywhere;
+}
+.property-secondary-details {
+  margin-top: 0.55rem;
+  padding-top: 0.35rem;
+  border-top: 1px solid var(--border);
+}
+.property-secondary-details .stack-form {
+  gap: 0.65rem;
+}
+.listing-summary-list {
+  display: grid;
+  gap: 0.65rem;
+  padding-left: 1.2rem;
+  font-size: 0.85rem;
+}
 
 .filter-bar,
 .settings-panel {

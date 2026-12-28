@@ -255,7 +255,7 @@ export function App() {
         body: { name, filters: next },
       });
       await loadReference();
-      setNotice(`Filtre « ${name} » sauvegardé dans D1.`);
+      setNotice(`Filtre « ${name} » enregistré.`);
     } catch (caught) {
       setError(errorMessage(caught));
     }
@@ -332,7 +332,7 @@ export function App() {
               <p className="warning">
                 Première connexion : créez le mot de passe du compte unique.
                 Cette initialisation est définitive sans intervention sur la
-                base D1.
+                base de données.
               </p>
               <label>
                 Nouveau mot de passe

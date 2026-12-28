@@ -1,8 +1,15 @@
 import type {
   Author,
+  AvailabilityStatus,
+  BusinessActionStatus,
+  BusinessActionTarget,
+  LinkStatus,
   LocationEvidenceType,
   LocationPrecision,
   LocationStatus,
+  MergeProposalStatus,
+  MetadataType,
+  TravelJob,
 } from "./types";
 
 export const locationStatusLabels: Record<LocationStatus, string> = {
@@ -28,4 +35,61 @@ export const locationEvidenceLabels: Record<LocationEvidenceType, string> = {
 export const authorLabels: Record<Author, string> = {
   user: "Utilisateur",
   agent: "Agent",
+};
+
+export const linkStatusLabels: Record<LinkStatus, string> = {
+  unknown: "Non vérifié",
+  active: "Actif",
+  broken: "Cassé",
+  expired: "Expiré",
+  redirected: "Redirigé",
+};
+
+export const availabilityStatusLabels: Record<AvailabilityStatus, string> = {
+  unknown: "Disponibilité inconnue",
+  available: "Disponible",
+  unavailable: "Indisponible",
+  archived: "Archivée",
+};
+
+export const mergeProposalStatusLabels: Record<MergeProposalStatus, string> = {
+  proposed: "Proposée",
+  accepted: "Acceptée",
+  rejected: "Refusée",
+};
+
+export const businessActionTargetLabels: Record<BusinessActionTarget, string> =
+  {
+    property: "Bien immobilier",
+    global: "Globale",
+  };
+
+export const businessActionStatusLabels: Record<BusinessActionStatus, string> =
+  {
+    proposed: "Proposée",
+    accepted: "Acceptée",
+    rejected: "Refusée",
+    integration_required: "Intégration requise",
+    executed: "Exécutée",
+    failed: "Échec",
+  };
+
+export function businessActionStatusLabel(status: string): string {
+  return businessActionStatusLabels[status as BusinessActionStatus] ?? status;
+}
+
+export const travelJobStatusLabels: Record<TravelJob["status"], string> = {
+  pending: "En attente",
+  sent: "Envoyé",
+  running: "En cours",
+  done: "Terminé",
+  failed: "Échec",
+};
+
+export const metadataTypeLabels: Record<MetadataType, string> = {
+  text: "Texte",
+  number: "Nombre",
+  boolean: "Booléen",
+  date: "Date",
+  enum: "Liste de valeurs",
 };

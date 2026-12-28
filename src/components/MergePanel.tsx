@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { api, errorMessage, propertyListPath } from "../api";
+import { authorLabels, mergeProposalStatusLabels } from "../shared/labels";
 import type { Property, PropertyDetail } from "../shared/types";
 
 interface MergePanelProps {
@@ -175,7 +176,8 @@ export function MergePanel({ property, onChanged }: MergePanelProps) {
           {property.merge_proposals.map((proposal) => (
             <article key={proposal.id} className="card compact">
               <strong>
-                {proposal.status} · proposé par {proposal.proposed_by}
+                {mergeProposalStatusLabels[proposal.status]} · proposé par{" "}
+                {authorLabels[proposal.proposed_by]}
               </strong>
               <p>
                 Source : {label(proposal.source_property_id)}
