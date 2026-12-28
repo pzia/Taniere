@@ -499,7 +499,7 @@ export function App() {
       ) : (
         <>
           {loading && <p role="status">Actualisation du résultat partagé…</p>}
-          {emptyKind && !loading && (
+          {emptyKind && !loading && !showExport && (
             <EmptyResults
               kind={emptyKind}
               onCreate={() => setShowCreate(true)}
@@ -611,6 +611,14 @@ export function App() {
       {showExport && (
         <ExportDialog
           properties={properties}
+          emptyKind={emptyKind}
+          onEmptyAction={() => {
+            setShowExport(false);
+            if (emptyKind === "empty-database") setShowCreate(true);
+            else if (emptyKind === "no-matches") applyFilters(DEFAULT_FILTERS);
+            else if (emptyKind === "non-candidates")
+              applyFilters({ ...filters, candidates_only: false });
+          }}
           onClose={() => setShowExport(false)}
         />
       )}

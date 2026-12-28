@@ -12,6 +12,7 @@
 - Cartes hiérarchisées sans masquer les incertitudes, export adapté aux capacités du navigateur et libellés métier français centralisés.
 - Filtres repliés avec état persistant, pastilles appliquées supprimables et édition mobile avec annulation du brouillon.
 - Configuration allégée avec listes résumées et création ou modification des destinations, statuts et métadonnées à la demande.
+- États vides partagés entre la liste et l’export avec une action de reprise unique.
 
 ## docs 1.1.0 — API 1.1.0 — 2026-12-28
 
