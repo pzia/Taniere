@@ -35,6 +35,7 @@ export async function createTestDatabase(): Promise<{
   )
     .filter((file) => file.endsWith(".sql"))
     .sort();
+  const statements: string[] = [];
   for (const file of migrationFiles) {
     const migration = await readFile(
       new URL(`../migrations/${file}`, import.meta.url),
@@ -43,9 +44,10 @@ export async function createTestDatabase(): Promise<{
     for (const statement of migration.split(";")) {
       const sql = statement.trim();
       if (!sql || sql.startsWith("PRAGMA")) continue;
-      await db.prepare(sql).run();
+      statements.push(sql);
     }
   }
+  await db.batch(statements.map((sql) => db.prepare(sql)));
   return { db, dispose: () => mf.dispose() };
 }
 
