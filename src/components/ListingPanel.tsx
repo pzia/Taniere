@@ -1,7 +1,12 @@
 import { useState } from "react";
 import type { FormEvent } from "react";
 import { api, errorMessage } from "../api";
-import { availabilityStatusLabels, linkStatusLabels } from "../shared/labels";
+import {
+  authorLabels,
+  availabilityStatusLabels,
+  bedroomStatusLabels,
+  linkStatusLabels,
+} from "../shared/labels";
 import type {
   AvailabilityStatus,
   BedroomStatus,
@@ -411,11 +416,11 @@ export function ListingPanel({ property, onChanged }: ListingPanelProps) {
                 {item.living_room_m2 ?? "inconnu"} m²
                 <br />
                 Chambre(s) : {item.bedrooms ?? "non arbitrée"} (
-                {item.bedrooms_status}) · Service :{" "}
+                {bedroomStatusLabels[item.bedrooms_status]}) · Service :{" "}
                 {item.service_rooms ?? "inconnu"} · Convertibles :{" "}
                 {item.convertible_rooms ?? "inconnu"}
                 <br />
-                Auteur : {item.author} · Confiance :{" "}
+                Auteur : {authorLabels[item.author]} · Confiance :{" "}
                 {item.confidence ?? "non renseignée"} · Réf. :{" "}
                 {item.source_reference ?? "—"}
               </p>

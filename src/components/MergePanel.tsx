@@ -113,9 +113,11 @@ export function MergePanel({ property, onChanged }: MergePanelProps) {
 
   const label = (id: string) => {
     const candidate = directory.find((item) => item.id === id);
-    return candidate
-      ? `#${candidate.numeric_id} — ${candidate.address_label}`
-      : id;
+    if (candidate)
+      return `#${candidate.numeric_id} — ${candidate.address_label}`;
+    return directory.length === 0
+      ? "Chargement de la fiche…"
+      : "Fiche hors du répertoire";
   };
 
   return (
@@ -126,9 +128,13 @@ export function MergePanel({ property, onChanged }: MergePanelProps) {
           Source :{" "}
           <strong>
             #{property.numeric_id} — {property.address_label}
-          </strong>{" "}
-          (version {property.version}). Aucune suppression automatique.
+          </strong>
+          . Aucune suppression automatique.
         </p>
+        <details className="technical-details">
+          <summary>Informations techniques</summary>
+          <p className="muted">Version de la source : {property.version}</p>
+        </details>
         <form onSubmit={propose} className="stack-form">
           <label>
             Fiche cible
@@ -148,8 +154,7 @@ export function MergePanel({ property, onChanged }: MergePanelProps) {
                 )
                 .map((candidate) => (
                   <option key={candidate.id} value={candidate.id}>
-                    #{candidate.numeric_id} — {candidate.address_label} (v
-                    {candidate.version})
+                    #{candidate.numeric_id} — {candidate.address_label}
                   </option>
                 ))}
             </select>

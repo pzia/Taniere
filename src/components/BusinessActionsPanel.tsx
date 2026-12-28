@@ -99,9 +99,7 @@ export function BusinessActionsPanel() {
               <article className="card" key={`${action.key}-${action.version}`}>
                 <div className="section-header">
                   <div>
-                    <h4>
-                      {action.name} · <code>{action.key}</code>
-                    </h4>
+                    <h4>{action.name}</h4>
                     <p>{action.description}</p>
                   </div>
                   <button type="button" onClick={() => setEditing(action)}>
@@ -111,9 +109,9 @@ export function BusinessActionsPanel() {
                 <details className="technical-details">
                   <summary>Informations techniques</summary>
                   <p className="muted">
-                    Version {action.version} · cible{" "}
+                    Clé {action.key} · Version {action.version} · cible{" "}
                     {businessActionTargetLabels[action.target]} ·{" "}
-                    {action.active ? "active" : "inactive"} · exécuteur{" "}
+                    {action.active ? "Active" : "Inactive"} · exécuteur{" "}
                     {action.executor_key ?? "aucun"} ·{" "}
                     {action.executor_status === "available"
                       ? "disponible après revue"
@@ -133,6 +131,10 @@ export function BusinessActionsPanel() {
               <ProposalCard
                 key={`${proposal.id}-${proposal.version}`}
                 proposal={proposal}
+                actionName={
+                  actions.find((action) => action.key === proposal.action_key)
+                    ?.name ?? proposal.action_key
+                }
                 onChanged={reload}
               />
             ))}
@@ -337,11 +339,13 @@ function ActionForm({
   );
 }
 
-function ProposalCard({
+export function ProposalCard({
   proposal,
+  actionName,
   onChanged,
 }: {
   proposal: BusinessActionProposal;
+  actionName: string;
   onChanged: () => Promise<void>;
 }) {
   const [parameters, setParameters] = useState(
@@ -408,7 +412,7 @@ function ProposalCard({
     <article className="card stack-form">
       <div className="section-header">
         <div>
-          <h4>{proposal.action_key}</h4>
+          <h4>{actionName}</h4>
           <p>
             Statut{" "}
             <strong>{businessActionStatusLabels[proposal.status]}</strong> · par{" "}
@@ -423,6 +427,8 @@ function ProposalCard({
       <details className="technical-details">
         <summary>Informations techniques</summary>
         <p className="muted">
+          Clé de l’action {proposal.action_key}
+          <br />
           Version de l’action {proposal.action_version} · version de la
           proposition {proposal.version}
           <br />
