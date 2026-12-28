@@ -96,6 +96,174 @@ describe("paramètres Navitia PRIM", () => {
   });
 });
 
+describe("géocodage Navitia PRIM", () => {
+  it("lit les adresses et les régions dans leur objet embedded_type", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        Response.json({
+          places: [
+            {
+              embedded_type: "address",
+              id: "address:test",
+              name: "10 rue de Test",
+              quality: 90,
+              address: {
+                label: "10 rue de Test, Paris",
+                name: "10 rue de Test",
+                coord: { lat: "48.8840", lon: "2.2680" },
+              },
+            },
+            {
+              embedded_type: "administrative_region",
+              administrative_region: {
+                id: "admin:test",
+                label: "Paris",
+                name: "Paris",
+                coord: { lat: 48.8566, lon: 2.3522 },
+              },
+            },
+          ],
+        }),
+      ),
+    );
+
+    await expect(service().searchAddress("Test")).resolves.toEqual([
+      {
+        id: "address:test",
+        label: "10 rue de Test, Paris",
+        latitude: 48.884,
+        longitude: 2.268,
+        precision: "approximate",
+        confidence: null,
+        source_reference: "address:test",
+        result_type: "address",
+      },
+      {
+        id: "admin:test",
+        label: "Paris",
+        latitude: 48.8566,
+        longitude: 2.3522,
+        precision: "approximate",
+        confidence: null,
+        source_reference: "admin:test",
+        result_type: "administrative_region",
+      },
+    ]);
+  });
+
+  it("conserve le format GeoJSON et les scores déjà normalisés", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        Response.json({
+          places: [
+            {
+              id: "geo:test",
+              label: "Adresse GeoJSON",
+              precision: "rooftop",
+              type: "house",
+              score: 0.92,
+              geometry: { coordinates: [2.268, 48.884] },
+            },
+          ],
+        }),
+      ),
+    );
+
+    await expect(service().searchAddress("GeoJSON")).resolves.toEqual([
+      {
+        id: "geo:test",
+        label: "Adresse GeoJSON",
+        latitude: 48.884,
+        longitude: 2.268,
+        precision: "rooftop",
+        confidence: 0.92,
+        source_reference: "geo:test",
+        result_type: "house",
+      },
+    ]);
+  });
+
+  it("ignore les candidats invalides lorsqu’une coordonnée valide existe", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        Response.json({
+          places: [
+            {
+              embedded_type: "address",
+              address: {
+                id: "address:nan",
+                label: "Invalide",
+                coord: { lat: "inconnu", lon: "2.268" },
+              },
+            },
+            {
+              embedded_type: "address",
+              address: {
+                id: "address:hors-limite",
+                label: "Hors limite",
+                coord: { lat: "91", lon: "2.268" },
+              },
+            },
+            {
+              embedded_type: "poi",
+              poi: {
+                id: "poi:valide",
+                label: "Point valide",
+                coord: { lat: "48.884", lon: "2.268" },
+              },
+            },
+          ],
+        }),
+      ),
+    );
+
+    const results = await service().searchAddress("Test");
+    expect(results).toHaveLength(1);
+    expect(results[0]).toMatchObject({
+      id: "poi:valide",
+      latitude: 48.884,
+      longitude: 2.268,
+      result_type: "poi",
+    });
+  });
+
+  it("refuse une réponse sans aucune coordonnée finie et dans les limites", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        Response.json({
+          places: [
+            {
+              embedded_type: "address",
+              address: {
+                id: "address:infinie",
+                label: "Infinie",
+                coord: { lat: "Infinity", lon: "2.268" },
+              },
+            },
+            {
+              embedded_type: "address",
+              address: {
+                id: "address:longitude",
+                label: "Longitude invalide",
+                coord: { lat: "48.884", lon: "181" },
+              },
+            },
+          ],
+        }),
+      ),
+    );
+
+    await expect(service().searchAddress("Test")).rejects.toMatchObject({
+      status: 502,
+      code: "prim_invalid_response",
+    });
+  });
+});
+
 describe("diagnostics PRIM assainis", () => {
   it("masque les secrets dans les URL et les extraits bornés", () => {
     const secret = "cle-prim-secrete-de-test";
