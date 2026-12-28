@@ -19,6 +19,7 @@ const scripts = [
   "scripts/update-and-deploy.mjs",
   "scripts/deploy-lib.mjs",
   "scripts/backup-d1.mjs",
+  "scripts/restore-d1.mjs",
   "scripts/smoke.mjs",
   "scripts/generate-credentials-kek.mjs",
 ];
@@ -41,6 +42,7 @@ describe("scripts de déploiement local", () => {
     "bootstrap.mjs",
     "scripts/bootstrap.mjs",
     "scripts/update-and-deploy.mjs",
+    "scripts/restore-d1.mjs",
   ])("affiche l’aide de %s sans clonage, SSO ni déploiement", (script) => {
     const result = node([script, "--help"]);
     expect(result.status, result.stderr).toBe(0);
@@ -135,6 +137,82 @@ fs.writeFileSync(process.argv[outputIndex + 1], "SQL jetable");
     },
   );
 
+  it.skipIf(process.platform === "win32")(
+    "restaure seulement dans une persistance locale vide et refuse le distant",
+    () => {
+      const directory = mkdtempSync(
+        path.join(tmpdir(), "taniere-restore-test-"),
+      );
+      try {
+        const bin = path.join(directory, "bin");
+        mkdirSync(bin);
+        const argumentsFile = path.join(directory, "arguments.json");
+        const mockNpx = path.join(bin, "npx");
+        writeFileSync(
+          mockNpx,
+          `#!/usr/bin/env node
+const fs = require("node:fs");
+fs.writeFileSync(process.env.MOCK_ARGS_FILE, JSON.stringify(process.argv.slice(2)));
+`,
+          { mode: 0o755 },
+        );
+        const exportFile = path.join(directory, "fixture.sql");
+        writeFileSync(exportFile, "SQL fictif");
+        const persistTo = path.join(directory, "empty");
+        mkdirSync(persistTo);
+        const env = {
+          ...process.env,
+          PATH: `${bin}${path.delimiter}${process.env.PATH ?? ""}`,
+          MOCK_ARGS_FILE: argumentsFile,
+        };
+        const args = [
+          "scripts/restore-d1.mjs",
+          "--database",
+          "taniere-jetable",
+          "--file",
+          exportFile,
+          "--persist-to",
+          persistTo,
+        ];
+        const restored = spawnSync(process.execPath, args, {
+          cwd: root,
+          encoding: "utf8",
+          env,
+          timeout: 30_000,
+        });
+        expect(restored.status, restored.stderr).toBe(0);
+        const wranglerArgs = JSON.parse(
+          readFileSync(argumentsFile, "utf8"),
+        ) as string[];
+        expect(wranglerArgs.slice(0, 3)).toEqual(["wrangler", "d1", "execute"]);
+        expect(wranglerArgs).toContain("--local");
+        expect(wranglerArgs).not.toContain("--remote");
+        expect(wranglerArgs).toContain("--persist-to");
+
+        const refused = spawnSync(process.execPath, [...args, "--remote"], {
+          cwd: root,
+          encoding: "utf8",
+          env,
+          timeout: 30_000,
+        });
+        expect(refused.status).not.toBe(0);
+        expect(refused.stderr).toContain("interdit");
+
+        writeFileSync(path.join(persistTo, "existing"), "ne pas écraser");
+        const nonEmpty = spawnSync(process.execPath, args, {
+          cwd: root,
+          encoding: "utf8",
+          env,
+          timeout: 30_000,
+        });
+        expect(nonEmpty.status).not.toBe(0);
+        expect(nonEmpty.stderr).toContain("doit être vide");
+      } finally {
+        rmSync(directory, { recursive: true, force: true });
+      }
+    },
+  );
+
   it("sélectionne l’URL du Worker déployé plutôt qu’une Version Preview URL", () => {
     const library = pathToFileURL(
       path.join(root, "scripts", "deploy-lib.mjs"),
@@ -175,9 +253,29 @@ fs.writeFileSync(process.argv[outputIndex + 1], "SQL jetable");
     );
   });
 
+  it("garde les exports et les clés locales hors de Git", () => {
+    const result = spawnSync(
+      "git",
+      [
+        "check-ignore",
+        "-v",
+        ".cloudflare/backups/preprod/fixture.sql",
+        ".cloudflare/preprod-credentials-key",
+        ".cloudflare/production-credentials-key",
+        ".env.deploy",
+        ".dev.vars",
+        "wrangler.local.jsonc",
+      ],
+      { cwd: root, encoding: "utf8" },
+    );
+    expect(result.status, result.stderr).toBe(0);
+    expect(result.stdout).toContain(".gitignore");
+  });
+
   it("ne conserve aucun appel R2 dans les scripts de déploiement", () => {
     for (const script of [
       "scripts/backup-d1.mjs",
+      "scripts/restore-d1.mjs",
       "scripts/deploy-lib.mjs",
       "scripts/bootstrap.mjs",
       "scripts/update-and-deploy.mjs",

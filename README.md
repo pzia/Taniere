@@ -102,4 +102,4 @@ La procédure complète, les fichiers locaux et le smoke authentifié optionnel 
 - Paramètres PRIM de marche exclusive et quotas du compte réel.
 - Connecteur MCP personnalisé dans Vibe Work web et application Android cible, avec MCP Inspector.
 - Installation PWA Chrome Android, raccourci Firefox Android et Web Share API/replis sur appareils réels.
-- Alertes Cloudflare, rétention des exports locaux, restauration d’essai et protections de la branche `main`.
+- Alertes Cloudflare, application de la rétention des exports locaux et protections de la branche `main`. La restauration D1 jetable est documentée dans [`docs/restore-d1.md`](docs/restore-d1.md), avec sa [preuve datée](docs/restore-evidence.md).
