@@ -1,5 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import type { PropertyDetail } from "../src/shared/types";
+import type { PropertyDetail, TravelJob } from "../src/shared/types";
+import {
+  destinationInputSchema,
+  propertyCreateSchema,
+  userLocationSchema,
+} from "../src/shared/validation";
 import { AuthService } from "../src/worker/auth";
 import type { Env } from "../src/worker/env";
 import { handleMcp } from "../src/worker/mcp";
@@ -82,6 +87,7 @@ describe("contrat MCP", () => {
         "add_listing_observation",
         "propose_property_merge",
         "list_property_merge_proposals",
+        "recompute_travel_times",
       ]),
     );
     for (const topic of [
@@ -99,8 +105,8 @@ describe("contrat MCP", () => {
       });
       expect(document.body.result?.structuredContent).toMatchObject({
         topic,
-        docs_version: "1.4.0",
-        api_version: "1.4.0",
+        docs_version: "1.5.0",
+        api_version: "1.5.0",
       });
     }
   });
@@ -175,5 +181,94 @@ describe("contrat MCP", () => {
         (item) => item.definition_key === "storage.cellar",
       )?.value,
     ).toBe(true);
+  });
+
+  it("recalcule les temps avec le contexte demandé sans dupliquer les tâches", async () => {
+    const property = await repository.createProperty(
+      propertyCreateSchema.parse({
+        status_code: "to_visit",
+        address_label: "10 rue MCP, Paris",
+        price_eur: 800_000,
+        surface_m2: 65,
+        bedrooms: null,
+        bedrooms_status: "unknown",
+      }),
+      "user",
+    );
+    const withLocation = await repository.addLocation(
+      property.id,
+      userLocationSchema.parse({
+        version: property.version,
+        normalized_address: "10 rue MCP, Paris",
+        latitude: 48.85,
+        longitude: 2.35,
+        uncertainty_radius_m: 200,
+        precision: "approximate",
+        source: "test",
+        reason: "Test du recalcul MCP",
+      }),
+      "user",
+    );
+    const destination = await repository.createDestination(
+      destinationInputSchema.parse({
+        name: "Travail MCP",
+        address_label: "1 place de Test, Paris",
+        latitude: 48.86,
+        longitude: 2.36,
+      }),
+      10,
+    );
+    await database.db.prepare("DELETE FROM travel_jobs").run();
+
+    const recomputed = await rpc("tools/call", {
+      name: "recompute_travel_times",
+      arguments: {},
+    });
+    expect(recomputed.body.result?.isError).toBe(false);
+    expect(recomputed.body.result?.structuredContent).toMatchObject({
+      docs_version: "1.5.0",
+    });
+    const jobs = recomputed.body.result?.structuredContent?.jobs as TravelJob[];
+    expect(jobs).toHaveLength(1);
+    expect(jobs[0]).toMatchObject({
+      location_id: withLocation.location!.id,
+      destination_id: destination.id,
+      context_key: "default",
+      provider_key: "prim:base_schedule",
+      status: "pending",
+    });
+
+    const replay = await rpc("tools/call", {
+      name: "recompute_travel_times",
+      arguments: {},
+    });
+    expect(
+      (replay.body.result?.structuredContent?.jobs as TravelJob[]).map(
+        (job) => job.id,
+      ),
+    ).toEqual([jobs[0]!.id]);
+
+    const evening = await rpc("tools/call", {
+      name: "recompute_travel_times",
+      arguments: { context_key: "soir" },
+    });
+    const eveningJobs = evening.body.result?.structuredContent
+      ?.jobs as TravelJob[];
+    expect(eveningJobs).toHaveLength(2);
+    expect(eveningJobs.map((job) => job.context_key).sort()).toEqual([
+      "default",
+      "soir",
+    ]);
+
+    const invalid = await rpc("tools/call", {
+      name: "recompute_travel_times",
+      arguments: { context_key: "contexte invalide" },
+    });
+    expect(invalid.body.result?.isError).toBe(true);
+    expect(invalid.body.result?.structuredContent).toMatchObject({
+      error: { code: "validation_error" },
+      docs_version: "1.5.0",
+    });
+    expect(await repository.listTravelJobs()).toHaveLength(2);
   });
 });

@@ -247,6 +247,22 @@ export const MCP_TOOL_DEFINITIONS: McpToolDefinition[] = [
     },
   },
   {
+    name: "recompute_travel_times",
+    description: `${write("locations")} À appeler uniquement après une demande utilisateur explicite. Crée les tâches de recalcul pour les localisations courantes et destinations actives, puis retourne les tâches. Les estimations valides non expirées sont réutilisées et les tâches déjà actives ne sont pas dupliquées.`,
+    inputSchema: {
+      type: "object",
+      properties: {
+        context_key: {
+          type: "string",
+          pattern: "^[a-zA-Z0-9_-]+$",
+          maxLength: 80,
+          default: "default",
+        },
+      },
+      additionalProperties: false,
+    },
+  },
+  {
     name: "list_metadata_definitions",
     description: `${read("properties")} Liste les définitions typées et leur état proposed, active ou rejected.`,
     inputSchema: {
