@@ -4,7 +4,7 @@
 
 - Initialisation atomique du compte unique à la première connexion, sans mot de passe prédéfini.
 - Clé PRIM saisie et remplacée dans l’UI authentifiée, chiffrée AES-GCM et jamais renvoyée par l’API.
-- Bootstrap et mises à jour Cloudflare exécutés localement avec SSO Wrangler, sauvegardes R2 et confirmations.
+- Bootstrap et mises à jour Cloudflare exécutés localement avec SSO Wrangler, exports D1 locaux automatiques et confirmations, sans R2.
 
 ## docs 1.1.0 — API 1.1.0 — 2026-12-28
 

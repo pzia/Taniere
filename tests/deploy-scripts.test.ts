@@ -1,4 +1,13 @@
 import { spawnSync } from "node:child_process";
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { describe, expect, it } from "vitest";
@@ -38,19 +47,25 @@ describe("scripts de déploiement local", () => {
     expect(result.stdout).toContain("Usage");
   });
 
-  it("parse le JSONC et dérive les ressources sans modifier la configuration", () => {
+  it("parse le JSONC et dérive les ressources et sauvegardes locales", () => {
     const library = pathToFileURL(
       path.join(root, "scripts", "deploy-lib.mjs"),
     ).href;
     const program = `
-      import { loadTrackedConfig, environmentResourceNames, parseJsonc, validateRemoteUrl } from ${JSON.stringify(library)};
+      import path from "node:path";
+      import { loadTrackedConfig, environmentResourceNames, localBackupPath, parseJsonc, validateRemoteUrl } from ${JSON.stringify(library)};
       const parsed = parseJsonc('{"url":"https://example.invalid/*",/* commentaire */"items":[1,2,],// commentaire\\n}');
       if (parsed.url !== "https://example.invalid/*" || parsed.items.length !== 2) throw new Error("JSONC invalide");
       const config = loadTrackedConfig();
       for (const environment of ["preprod", "production"]) {
         const names = environmentResourceNames(config, environment);
-        if (!names.databaseName || !names.queueName || !names.deadLetterQueue || !names.backupBucket) throw new Error("Ressources absentes");
+        if (!names.databaseName || !names.queueName || !names.deadLetterQueue || "backupBucket" in names) throw new Error("Ressources invalides");
       }
+      const revision = "a".repeat(40);
+      const timestamp = "2026-12-28T10-00-00-000Z";
+      const backup = localBackupPath("preprod", timestamp, revision);
+      const expected = path.join(process.cwd(), ".cloudflare", "backups", "preprod", timestamp + "-" + revision + ".sql");
+      if (backup !== expected) throw new Error("Chemin de sauvegarde invalide");
       if (validateRemoteUrl("https://taniere.example.com/") !== "https://taniere.example.com") throw new Error("URL HTTPS refusée");
       let refused = false;
       try { validateRemoteUrl("http://taniere.example.com/"); } catch { refused = true; }
@@ -58,5 +73,78 @@ describe("scripts de déploiement local", () => {
     `;
     const result = node(["--input-type=module", "--eval", program]);
     expect(result.status, result.stderr).toBe(0);
+  });
+
+  it.skipIf(process.platform === "win32")(
+    "exporte D1 vers un fichier local protégé sans commande R2",
+    () => {
+      const directory = mkdtempSync(
+        path.join(tmpdir(), "taniere-backup-test-"),
+      );
+      try {
+        const bin = path.join(directory, "bin");
+        mkdirSync(bin);
+        const argumentsFile = path.join(directory, "arguments.json");
+        const mockNpx = path.join(bin, "npx");
+        writeFileSync(
+          mockNpx,
+          `#!/usr/bin/env node
+const fs = require("node:fs");
+fs.writeFileSync(process.env.MOCK_ARGS_FILE, JSON.stringify(process.argv.slice(2)));
+const outputIndex = process.argv.indexOf("--output");
+fs.writeFileSync(process.argv[outputIndex + 1], "SQL jetable");
+`,
+          { mode: 0o755 },
+        );
+        const output = path.join(directory, "backups", "preprod", "backup.sql");
+        const result = spawnSync(
+          process.execPath,
+          [
+            "scripts/backup-d1.mjs",
+            "--env",
+            "preprod",
+            "--database",
+            "taniere-preprod",
+            "--output",
+            output,
+          ],
+          {
+            cwd: root,
+            encoding: "utf8",
+            env: {
+              ...process.env,
+              PATH: `${bin}${path.delimiter}${process.env.PATH ?? ""}`,
+              MOCK_ARGS_FILE: argumentsFile,
+            },
+            timeout: 30_000,
+          },
+        );
+        expect(result.status, result.stderr).toBe(0);
+        const args = JSON.parse(
+          readFileSync(argumentsFile, "utf8"),
+        ) as string[];
+        expect(args.slice(0, 3)).toEqual(["wrangler", "d1", "export"]);
+        expect(args).toContain("--remote");
+        expect(args.some((argument) => /\br2\b/i.test(argument))).toBe(false);
+        expect(readFileSync(output, "utf8")).toBe("SQL jetable");
+        expect(statSync(output).mode & 0o077).toBe(0);
+        expect(statSync(path.dirname(output)).mode & 0o077).toBe(0);
+      } finally {
+        rmSync(directory, { recursive: true, force: true });
+      }
+    },
+  );
+
+  it("ne conserve aucun appel R2 dans les scripts de déploiement", () => {
+    for (const script of [
+      "scripts/backup-d1.mjs",
+      "scripts/deploy-lib.mjs",
+      "scripts/bootstrap.mjs",
+      "scripts/update-and-deploy.mjs",
+    ]) {
+      expect(readFileSync(path.join(root, script), "utf8")).not.toMatch(
+        /\br2\b/i,
+      );
+    }
   });
 });

@@ -1,6 +1,11 @@
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  renameSync,
+  rmSync,
+} from "node:fs";
 import path from "node:path";
 
 function argument(name, required = true) {
@@ -13,22 +18,46 @@ function argument(name, required = true) {
 const environment = argument("env");
 const config = argument("config", false);
 const database = argument("database");
-const bucket = argument("bucket");
-const key = argument("key");
-const directory = mkdtempSync(path.join(tmpdir(), "taniere-backup-"));
-const output = path.join(directory, "backup.sql");
+const output = path.resolve(argument("output"));
+const temporary = `${output}.tmp-${process.pid}`;
+const npxCommand = process.platform === "win32" ? "npx.cmd" : "npx";
 
 function wrangler(args) {
-  const result = spawnSync("npx", ["wrangler", ...args], { stdio: "inherit", env: process.env });
-  if (result.status !== 0) throw new Error(`Échec Wrangler : ${args[0]} ${args[1] ?? ""}`);
+  const result = spawnSync(npxCommand, ["wrangler", ...args], {
+    stdio: "inherit",
+    env: process.env,
+  });
+  if (result.error) throw result.error;
+  if (result.status !== 0)
+    throw new Error(`Échec Wrangler : ${args[0]} ${args[1] ?? ""}`);
 }
 
 const configArgs = config ? ["--config", path.resolve(config)] : [];
+if (existsSync(output))
+  throw new Error(`La sauvegarde locale existe déjà : ${output}`);
+mkdirSync(path.dirname(output), { recursive: true, mode: 0o700 });
+chmodSync(path.dirname(output), 0o700);
+rmSync(temporary, { force: true });
 
 try {
-  wrangler(["d1", "export", database, "--remote", "--env", environment, ...configArgs, "--output", output, "--skip-confirmation"]);
-  wrangler(["r2", "object", "put", `${bucket}/${key}`, "--file", output, "--remote", "--env", environment, ...configArgs, "--content-type", "application/sql", "--force"]);
-  console.log(`Sauvegarde D1 envoyée dans le bucket privé ${bucket}/${key}. Contenu non journalisé.`);
+  wrangler([
+    "d1",
+    "export",
+    database,
+    "--remote",
+    "--env",
+    environment,
+    ...configArgs,
+    "--output",
+    temporary,
+    "--skip-confirmation",
+  ]);
+  chmodSync(temporary, 0o600);
+  renameSync(temporary, output);
+  chmodSync(output, 0o600);
+  console.log(
+    `Sauvegarde D1 locale créée : ${output}. Contenu non journalisé.`,
+  );
 } finally {
-  rmSync(directory, { recursive: true, force: true });
+  rmSync(temporary, { force: true });
 }

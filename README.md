@@ -72,7 +72,7 @@ gh api repos/pzia/Taniere/contents/bootstrap.mjs \
 node bootstrap.mjs
 ```
 
-Le script clone le dépôt, exécute `npm ci` et tous les contrôles, ouvre le SSO si nécessaire, puis demande confirmation avant les ressources potentiellement payantes et avant la production. Il crée ou réutilise les D1, files, DLQ, Workers et buckets R2 privés de préproduction et production. Aucun token Cloudflare n’est à copier dans une conversation ou dans le dépôt.
+Le script clone le dépôt, exécute `npm ci` et tous les contrôles, ouvre le SSO si nécessaire, puis demande confirmation avant les ressources potentiellement payantes et avant la production. Il crée ou réutilise les D1, files, DLQ et Workers de préproduction et production, sans aucun service R2. Les sauvegardes D1 sont des exports SQL locaux automatiques dans `.cloudflare/backups/`. Aucun token Cloudflare n’est à copier dans une conversation ou dans le dépôt.
 
 Alternative après clonage manuel :
 
@@ -93,7 +93,7 @@ cd Taniere
 npm run update:deploy
 ```
 
-La commande effectue `git pull --ff-only`, relais vers les nouveaux scripts si nécessaire, `npm ci`, tous les contrôles, une sauvegarde D1 vers R2 privé, les migrations non destructives, le déploiement et le smoke test de préproduction, puis demande confirmation pour recommencer en production. Seul un échec du smoke déclenche un rollback Worker ; une migration D1 n’est jamais annulée automatiquement.
+La commande effectue `git pull --ff-only`, relais vers les nouveaux scripts si nécessaire, `npm ci`, tous les contrôles, un export D1 local dans `.cloudflare/backups/`, les migrations non destructives, le déploiement et le smoke test de préproduction, puis demande confirmation pour recommencer en production. Seul un échec du smoke déclenche un rollback Worker ; une migration D1 n’est jamais annulée automatiquement.
 
 La procédure complète, les fichiers locaux et le smoke authentifié optionnel sont dans [`docs/deployment.md`](docs/deployment.md). GitHub Actions exécute uniquement la CI ; aucun workflow de fusion ou de déploiement Cloudflare n’est conservé.
 
@@ -102,4 +102,4 @@ La procédure complète, les fichiers locaux et le smoke authentifié optionnel 
 - Paramètres PRIM de marche exclusive et quotas du compte réel.
 - Connecteur MCP personnalisé dans Vibe Work web et application Android cible, avec MCP Inspector.
 - Installation PWA Chrome Android, raccourci Firefox Android et Web Share API/replis sur appareils réels.
-- Alertes Cloudflare, rétention R2, restauration d’essai et protections de la branche `main`.
+- Alertes Cloudflare, rétention des exports locaux, restauration d’essai et protections de la branche `main`.
