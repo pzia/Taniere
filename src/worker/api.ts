@@ -17,6 +17,7 @@ import {
   mergeProposalReviewSchema,
   metadataDefinitionSchema,
   metadataValueSchema,
+  photoCreateSchema,
   propertyCreateSchema,
   propertyFiltersSchema,
   propertyUpdateSchema,
@@ -25,6 +26,7 @@ import {
   urlVerificationSchema,
   userLocationSchema,
 } from "../shared/validation";
+import { AddressEnrichmentService } from "./address-enrichment";
 import { AuthService } from "./auth";
 import { BusinessActionService } from "./business-actions";
 import { CredentialService } from "./credentials";
@@ -130,7 +132,16 @@ export async function handleApi(
   repository: Repository,
 ): Promise<Response> {
   const auth = new AuthService(env.DB, env);
-  const businessActions = new BusinessActionService(env.DB, repository);
+  const addressEnrichment = new AddressEnrichmentService(
+    env.DB,
+    repository,
+    new PrimService(env, repository),
+  );
+  const businessActions = new BusinessActionService(
+    env.DB,
+    repository,
+    addressEnrichment,
+  );
   const parts = segments(request);
   const path = `/${parts.join("/")}`;
 
@@ -269,6 +280,18 @@ export async function handleApi(
       const input = await readValidated(request, userLocationSchema);
       return json(
         { property: await repository.addLocation(propertyId, input, "user") },
+        201,
+      );
+    }
+    if (action === "photos" && parts.length === 4) {
+      if (request.method === "GET") {
+        const property = await repository.getProperty(propertyId);
+        return json({ photos: property.photos });
+      }
+      method(request, "POST");
+      const input = await readValidated(request, photoCreateSchema);
+      return json(
+        { property: await repository.addPhoto(propertyId, input) },
         201,
       );
     }

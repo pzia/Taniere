@@ -3,6 +3,7 @@ import {
   businessActionProposalFilterSchema,
   businessActionProposalSchema,
 } from "../shared/business-actions";
+import { AddressEnrichmentService } from "./address-enrichment";
 import { AGENT_DOCS, AGENT_DOCS_UPDATED_AT } from "./generated/agent-docs";
 import type { AgentDocTopic } from "./generated/agent-docs";
 import { AuthService } from "./auth";
@@ -81,7 +82,16 @@ async function callTool(
 ): Promise<Record<string, unknown>> {
   const args = argsObject(input);
   const prim = new PrimService(env, repository);
-  const businessActions = new BusinessActionService(env.DB, repository);
+  const addressEnrichment = new AddressEnrichmentService(
+    env.DB,
+    repository,
+    prim,
+  );
+  const businessActions = new BusinessActionService(
+    env.DB,
+    repository,
+    addressEnrichment,
+  );
   switch (name) {
     case "get_agent_documentation": {
       const { topic } = parseWithSchema(
@@ -211,6 +221,9 @@ async function callTool(
         { property: await repository.addLocation(validId, input, "agent") },
         env,
       );
+    }
+    case "propose_address_enrichment": {
+      return withDocs(await addressEnrichment.propose(args), env);
     }
     case "propose_metadata_definition": {
       const input = parseWithSchema(args, metadataDefinitionSchema);

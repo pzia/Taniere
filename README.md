@@ -14,7 +14,8 @@ La [spécification initiale](docs/specifications/recherche-immobiliere-paris.md)
 - Cave (`storage.cellar`) et type de salle de bains (`bathroom.type`) en métadonnées typées.
 - Suivi manuel `last_verified_at`, `link_status` et `availability` des annonces, sans scraping.
 - Propositions de fusion de doublons non destructives avec revue utilisateur et contrôle atomique des versions.
-- Localisation historique, rayon d’incertitude, scores déclaré/validé et propositions agent.
+- Localisation historique, rayon d’incertitude, scores déclaré/validé et propositions agent sans remplacement avant revue.
+- Enrichissement d’adresse idempotent avec preuves UUID, photos HTTPS ajoutées par l’utilisateur et revue individuelle accepter/corriger/refuser.
 - Notes utilisateur et agent séparées, métadonnées typées, statuts et filtres sauvegardés dans D1.
 - Catalogue d’actions déclaratives personnalisé dans D1, propositions MCP idempotentes et revue utilisateur avant toute exécution allowlistée.
 - Création atomique du compte à la première connexion, sessions PBKDF2/CSRF et secrets MCP hashés avec rotation.
@@ -45,7 +46,7 @@ npm run secret:mcp
 npm run secret:mcp:store
 ```
 
-Ouvrir vous-même `.mcp-secret.json` pour copier le secret dans le connecteur Vibe ; ne le collez pas dans une conversation. L’URL locale est `http://127.0.0.1:8787/mcp`, avec `Authorization: Bearer <secret>`. L’outil `get_agent_documentation` documente les 20 outils et les sept chapitres du guide.
+Ouvrir vous-même `.mcp-secret.json` pour copier le secret dans le connecteur Vibe ; ne le collez pas dans une conversation. L’URL locale est `http://127.0.0.1:8787/mcp`, avec `Authorization: Bearer <secret>`. L’outil `get_agent_documentation` documente les 21 outils et les sept chapitres du guide.
 
 ## Vérifications
 

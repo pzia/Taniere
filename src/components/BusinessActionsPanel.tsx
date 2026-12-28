@@ -260,9 +260,10 @@ function ActionForm({
             <option value="property.add_comment" />
           </datalist>
           <small>
-            Vide ou identifiant futur = integration_required. Seul
-            property.add_comment est allowlisté pour une cible property ; aucune
-            URL ni aucun code n’est accepté.
+            Vide ou identifiant futur = integration_required, sauf pour l’action
+            native property.enrich_address dont la clé métier résout
+            l’exécuteur. property.add_comment est aussi allowlisté pour une
+            cible property ; aucune URL ni aucun code n’est accepté.
           </small>
         </label>
       </div>

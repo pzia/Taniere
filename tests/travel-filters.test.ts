@@ -79,6 +79,7 @@ function propertyWithTravel(): Property {
       created_at: "2026-01-01T00:00:00.000Z",
       reviewed_at: null,
       review_note: null,
+      evidence: [],
     },
     travel: [travel(college.id, 22 * 60), travel(work.id, 40 * 60, true)],
   });

@@ -7,6 +7,7 @@ import type {
   LinkStatus,
   PropertyDetail,
 } from "../shared/types";
+import { PropertyPhotosPanel } from "./PropertyPhotosPanel";
 
 interface ListingPanelProps {
   property: PropertyDetail;
@@ -204,6 +205,12 @@ export function ListingPanel({ property, onChanged }: ListingPanelProps) {
           )}
         </div>
       </section>
+
+      <PropertyPhotosPanel
+        key={`photos-${property.version}`}
+        property={property}
+        onChanged={onChanged}
+      />
 
       <section>
         <h3>Nouvelle observation sourcée</h3>

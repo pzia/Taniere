@@ -7,7 +7,7 @@ const topics = {
   overview: ["get_agent_documentation", "list_properties", "get_property"],
   properties: ["create_property", "update_property", "propose_metadata_definition", "list_metadata_definitions", "set_property_metadata", "add_listing_observation", "propose_property_merge", "list_property_merge_proposals", "list_business_actions", "propose_business_action", "list_business_action_proposals"],
   search: ["search_properties", "list_destinations"],
-  locations: ["search_address", "update_property_location", "list_destinations"],
+  locations: ["search_address", "update_property_location", "propose_address_enrichment", "list_destinations"],
   notes: ["update_agent_notes", "add_property_comment", "get_property"],
   errors: ["get_agent_documentation"],
   changelog: ["get_agent_documentation"],

@@ -22,6 +22,29 @@ export interface Status {
   active: boolean;
 }
 
+export type LocationEvidenceType = "listing" | "observation" | "photo";
+
+export interface LocationEvidenceInput {
+  type: LocationEvidenceType;
+  reference: string;
+  detail: string | null;
+}
+
+export interface LocationEvidence extends LocationEvidenceInput {
+  location_id: string;
+  created_at: string;
+}
+
+export interface PropertyPhoto {
+  id: string;
+  property_id: string;
+  url_id: string | null;
+  url: string;
+  position: number;
+  caption: string | null;
+  created_at: string;
+}
+
 export interface PropertyLocation {
   id: string;
   property_id: string;
@@ -41,6 +64,7 @@ export interface PropertyLocation {
   created_at: string;
   reviewed_at: string | null;
   review_note: string | null;
+  evidence: LocationEvidence[];
 }
 
 export interface MetadataDefinition {
@@ -169,9 +193,16 @@ export interface Property {
 
 export interface PropertyDetail extends Property {
   locations: PropertyLocation[];
+  photos: PropertyPhoto[];
   comments: PropertyComment[];
   listing_observations: ListingObservation[];
   merge_proposals: MergeProposal[];
+}
+
+export interface AddressEnrichmentResult {
+  property: PropertyDetail;
+  location_id: string;
+  replayed: boolean;
 }
 
 export interface Destination {

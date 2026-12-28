@@ -43,6 +43,7 @@ import {
   NotFoundError,
   ValidationError,
 } from "./errors";
+import type { AddressEnrichmentService } from "./address-enrichment";
 import type { Repository } from "./repository";
 
 interface Transition {
@@ -57,6 +58,7 @@ export class BusinessActionService {
   constructor(
     private readonly db: D1Database,
     private readonly repository?: Repository,
+    private readonly addressEnrichment?: AddressEnrichmentService,
   ) {}
 
   private assertUser(author: Author): void {
@@ -67,13 +69,28 @@ export class BusinessActionService {
     }
   }
 
+  private effectiveExecutorKey(
+    action: Pick<BusinessAction, "key" | "executor_key">,
+  ): BusinessActionExecutorKey | null {
+    return (
+      action.executor_key ??
+      (action.key === "property.enrich_address"
+        ? "property.enrich_address"
+        : null)
+    );
+  }
+
   private validateExecutorTarget(
     target: BusinessAction["target"],
     executorKey: BusinessActionExecutorKey | null,
   ): void {
-    if (executorKey === "property.add_comment" && target !== "property") {
+    if (
+      (executorKey === "property.add_comment" ||
+        executorKey === "property.enrich_address") &&
+      target !== "property"
+    ) {
       throw new ValidationError(
-        "L’exécuteur property.add_comment exige une cible property",
+        `L’exécuteur ${executorKey} exige une cible property`,
       );
     }
   }
@@ -81,12 +98,19 @@ export class BusinessActionService {
   private executorStatus(
     key: BusinessActionExecutorKey | null,
     target: BusinessAction["target"],
+    actionKey?: string,
   ): BusinessAction["executor_status"] {
-    return key === "property.add_comment" &&
+    const effectiveKey =
+      key ??
+      (actionKey === "property.enrich_address"
+        ? "property.enrich_address"
+        : null);
+    const available =
       target === "property" &&
-      this.repository
-      ? "available"
-      : "integration_required";
+      this.repository &&
+      (effectiveKey === "property.add_comment" ||
+        (effectiveKey === "property.enrich_address" && this.addressEnrichment));
+    return available ? "available" : "integration_required";
   }
 
   private mapAction(row: Row): BusinessAction {
@@ -108,6 +132,7 @@ export class BusinessActionService {
       executor_status: this.executorStatus(
         executorKey,
         asString(row.target) as BusinessAction["target"],
+        asString(row.key),
       ),
       author: asString(row.author) as Author,
       created_at: asString(row.created_at),
@@ -332,7 +357,10 @@ export class BusinessActionService {
         },
       );
     }
-    this.validateExecutorTarget(action.target, action.executor_key);
+    this.validateExecutorTarget(
+      action.target,
+      this.effectiveExecutorKey(action),
+    );
     if (!isBusinessParameterSchema(action.parameter_schema)) {
       throw new DomainError(
         500,
@@ -425,7 +453,8 @@ export class BusinessActionService {
     this.validateTargetCount(action, valid.target_versions);
     await this.assertTargets(valid.target_versions);
     const status: BusinessActionStatus =
-      this.executorStatus(action.executor_key, action.target) === "available"
+      this.executorStatus(action.executor_key, action.target, action.key) ===
+      "available"
         ? "proposed"
         : "integration_required";
     const id = crypto.randomUUID();
@@ -686,7 +715,8 @@ export class BusinessActionService {
       proposal.action_version,
     );
     if (
-      this.executorStatus(action.executor_key, action.target) !== "available"
+      this.executorStatus(action.executor_key, action.target, action.key) !==
+      "available"
     ) {
       return this.transition(
         proposal,
@@ -711,33 +741,60 @@ export class BusinessActionService {
       if (parameterError) throw new ValidationError(parameterError);
       this.validateTargetCount(action, proposal.target_versions);
       await this.assertTargets(proposal.target_versions);
-      if (action.executor_key !== "property.add_comment" || !this.repository) {
+      const target = proposal.target_versions[0]!;
+      const executorKey = this.effectiveExecutorKey(action);
+      if (executorKey === "property.add_comment" && this.repository) {
+        const body = proposal.parameters.body;
+        if (typeof body !== "string") {
+          throw new ValidationError("Le commentaire doit être une chaîne");
+        }
+        const updated = await this.repository.addComment(
+          target.target_id,
+          { body, version: target.version },
+          "user",
+        );
+        outcome = {
+          status: "executed",
+          executionResult: {
+            property_id: target.target_id,
+            property_version: updated.version,
+          },
+          errorMessage: null,
+        };
+        auditStatus = "executed";
+        auditDetails = { property_id: target.target_id };
+      } else if (
+        executorKey === "property.enrich_address" &&
+        this.addressEnrichment
+      ) {
+        const enriched = await this.addressEnrichment.proposeFromAction(
+          { targetId: target.target_id, version: target.version },
+          proposal.parameters,
+          proposal.justification,
+          proposal.id,
+        );
+        outcome = {
+          status: "executed",
+          executionResult: {
+            property_id: target.target_id,
+            property_version: enriched.property.version,
+            location_id: enriched.location_id,
+            location_status: "proposed",
+          },
+          errorMessage: null,
+        };
+        auditStatus = "executed";
+        auditDetails = {
+          property_id: target.target_id,
+          location_id: enriched.location_id,
+        };
+      } else {
         throw new DomainError(
           409,
           "business_action_integration_required",
           "Exécuteur allowlisté indisponible",
         );
       }
-      const target = proposal.target_versions[0]!;
-      const body = proposal.parameters.body;
-      if (typeof body !== "string") {
-        throw new ValidationError("Le commentaire doit être une chaîne");
-      }
-      const updated = await this.repository.addComment(
-        target.target_id,
-        { body, version: target.version },
-        "user",
-      );
-      outcome = {
-        status: "executed",
-        executionResult: {
-          property_id: target.target_id,
-          property_version: updated.version,
-        },
-        errorMessage: null,
-      };
-      auditStatus = "executed";
-      auditDetails = { property_id: target.target_id };
     } catch (error) {
       const message = (
         error instanceof Error ? error.message : "Erreur d’exécution métier"
