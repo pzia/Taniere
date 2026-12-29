@@ -125,7 +125,7 @@ describe("photos et couverture via MCP", () => {
       ?.structuredContent as unknown as PhotoMutation;
     expect(mutation).toMatchObject({
       replayed: false,
-      docs_version: "1.12.0",
+      docs_version: "1.13.0",
       property: {
         version: 2,
         cover_photo: {
@@ -169,7 +169,7 @@ describe("photos et couverture via MCP", () => {
     expect(conflicting.body.result?.isError).toBe(true);
     expect(conflicting.body.result?.structuredContent).toMatchObject({
       error: { code: "version_conflict" },
-      docs_version: "1.12.0",
+      docs_version: "1.13.0",
     });
 
     const invalidUrl = await callTool("add_property_photo", {

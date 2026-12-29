@@ -56,6 +56,18 @@ const DVF_COLUMNS = [
   "latitude",
 ] as const;
 
+const DVF_NUMERIC_COLUMNS = new Set([
+  "valeur_fonciere",
+  "adresse_numero",
+  "nombre_lots",
+  "code_type_local",
+  "surface_reelle_bati",
+  "nombre_pieces_principales",
+  "surface_terrain",
+  "longitude",
+  "latitude",
+]);
+
 export interface DvfResourceDefinition {
   resource_id: string;
   title: string;
@@ -165,7 +177,7 @@ function exportUrl(
   today: string,
 ): string {
   const url = new URL(
-    `https://${TABULAR_API_HOST}/api/resources/${resourceId}/data/json/`,
+    `https://${TABULAR_API_HOST}/api/resources/${resourceId}/data/csv/`,
   );
   const parameters: Record<string, string> = {
     columns: DVF_COLUMNS.join(","),
@@ -295,7 +307,7 @@ export function assertDvfOfficialUrl(value: string): URL {
     );
   const validExport =
     url.hostname === TABULAR_API_HOST &&
-    /^\/api\/resources\/[a-f0-9-]{36}\/data\/json\/$/.test(url.pathname);
+    /^\/api\/resources\/[a-f0-9-]{36}\/data\/csv\/$/.test(url.pathname);
   if (
     url.protocol !== "https:" ||
     url.username ||
@@ -413,6 +425,99 @@ function parseRows(value: unknown): DvfRawRow[] {
     (row): row is DvfRawRow =>
       Boolean(row) && typeof row === "object" && !Array.isArray(row),
   );
+}
+
+function invalidCsv(): DomainError {
+  return new DomainError(
+    502,
+    "dvf_invalid_response",
+    "TabularAPI n’a pas renvoyé un CSV DVF valide",
+  );
+}
+
+export function parseDvfCsv(text: string): DvfRawRow[] {
+  const records: string[][] = [];
+  let record: string[] = [];
+  let field = "";
+  let quoted = false;
+  let closedQuote = false;
+  let index = text.charCodeAt(0) === 0xfeff ? 1 : 0;
+  while (index < text.length) {
+    const character = text[index]!;
+    if (quoted) {
+      if (character === '"') {
+        if (text[index + 1] === '"') {
+          field += '"';
+          index += 1;
+        } else {
+          quoted = false;
+          closedQuote = true;
+        }
+      } else {
+        field += character;
+      }
+      index += 1;
+      continue;
+    }
+    if (
+      closedQuote &&
+      character !== "," &&
+      character !== "\n" &&
+      character !== "\r"
+    ) {
+      throw invalidCsv();
+    }
+    if (character === '"') {
+      if (field.length > 0 || closedQuote) throw invalidCsv();
+      quoted = true;
+    } else if (character === ",") {
+      record.push(field);
+      field = "";
+      closedQuote = false;
+    } else if (character === "\n" || character === "\r") {
+      record.push(field);
+      records.push(record);
+      record = [];
+      field = "";
+      closedQuote = false;
+      if (character === "\r" && text[index + 1] === "\n") index += 1;
+    } else {
+      field += character;
+    }
+    index += 1;
+  }
+  if (quoted) throw invalidCsv();
+  if (closedQuote || field.length > 0 || record.length > 0) {
+    record.push(field);
+    records.push(record);
+  }
+  const [header, ...rows] = records;
+  if (
+    !header ||
+    header.length !== DVF_COLUMNS.length ||
+    !DVF_COLUMNS.every((column, columnIndex) => header[columnIndex] === column)
+  ) {
+    throw invalidCsv();
+  }
+  return rows.map((values, rowIndex) => {
+    if (values.length !== header.length) throw invalidCsv();
+    const row: DvfRawRow = { __id: rowIndex + 1 };
+    values.forEach((value, columnIndex) => {
+      const column = DVF_COLUMNS[columnIndex]!;
+      if (!DVF_NUMERIC_COLUMNS.has(column)) {
+        row[column] = value === "" ? null : value;
+        return;
+      }
+      const normalized = value.trim();
+      if (!normalized) {
+        row[column] = null;
+        return;
+      }
+      const parsed = Number(normalized);
+      row[column] = Number.isFinite(parsed) ? parsed : value;
+    });
+    return row;
+  });
 }
 
 function chunkRows(rows: DvfRawRow[]): string[] {
@@ -1097,16 +1202,36 @@ export class DvfComparableService {
   }
 
   private async fetchExtract(url: string): Promise<DvfRawRow[]> {
-    return parseRows(await this.fetchJson<unknown>(url, this.maxExtractBytes));
+    return parseDvfCsv(
+      await this.fetchText(url, this.maxExtractBytes, "text/csv"),
+    );
   }
 
   private async fetchJson<T>(value: string, maximumBytes: number): Promise<T> {
+    const text = await this.fetchText(value, maximumBytes, "application/json");
+    try {
+      return JSON.parse(text) as T;
+    } catch {
+      throw new DomainError(
+        502,
+        "dvf_invalid_response",
+        "La source DVF a renvoyé un JSON invalide",
+        { hostname: assertDvfOfficialUrl(value).hostname },
+      );
+    }
+  }
+
+  private async fetchText(
+    value: string,
+    maximumBytes: number,
+    accept: string,
+  ): Promise<string> {
     const url = assertDvfOfficialUrl(value);
     let response: Response;
     try {
       response = await this.fetchImpl(url, {
         method: "GET",
-        headers: { Accept: "application/json" },
+        headers: { Accept: accept },
         redirect: "error",
         signal: AbortSignal.timeout(this.timeoutMs),
       });
@@ -1121,7 +1246,10 @@ export class DvfComparableService {
         timedOut
           ? "La source DVF a dépassé le délai imparti"
           : "La source DVF est injoignable",
-        { hostname: url.hostname },
+        {
+          hostname: url.hostname,
+          error_name: error instanceof Error ? error.name : "UnknownError",
+        },
       );
     }
     if (response.status === 429) {
@@ -1140,17 +1268,7 @@ export class DvfComparableService {
         { hostname: url.hostname, status: response.status },
       );
     }
-    const text = await readLimitedText(response, maximumBytes);
-    try {
-      return JSON.parse(text) as T;
-    } catch {
-      throw new DomainError(
-        502,
-        "dvf_invalid_response",
-        "La source DVF a renvoyé un JSON invalide",
-        { hostname: url.hostname },
-      );
-    }
+    return readLimitedText(response, maximumBytes);
   }
 }
 

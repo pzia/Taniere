@@ -12,6 +12,7 @@ import {
 import {
   assertDvfOfficialUrl,
   DvfComparableService,
+  parseDvfCsv,
   type DvfResourceDefinition,
 } from "../src/worker/dvf-comparables";
 import { Repository } from "../src/worker/repository";
@@ -19,7 +20,9 @@ import { createTestDatabase } from "./helpers";
 import {
   DVF_TEST_DELIVERY,
   DVF_TEST_RESOURCE_ID,
+  dvfCsv,
   dvfMetadata,
+  dvfRow,
   dvfRows,
 } from "./dvf-fixtures";
 
@@ -31,7 +34,7 @@ const resource: DvfResourceDefinition = {
 };
 const datasetUrl =
   "https://www.data.gouv.fr/api/1/datasets/5cc1b94a634f4165e96436c1/";
-const exportPrefix = `https://tabular-api.data.gouv.fr/api/resources/${DVF_TEST_RESOURCE_ID}/data/json/`;
+const exportPrefix = `https://tabular-api.data.gouv.fr/api/resources/${DVF_TEST_RESOURCE_ID}/data/csv/`;
 
 let database: Awaited<ReturnType<typeof createTestDatabase>>;
 let repository: Repository;
@@ -40,7 +43,7 @@ let service: DvfComparableService;
 let calls: string[];
 let currentTime: string;
 let delivery: string;
-let mode: "ok" | "quota" | "timeout" | "invalid" | "lock";
+let mode: "ok" | "quota" | "timeout" | "network" | "http" | "invalid" | "lock";
 let releaseLock: (() => void) | null;
 
 beforeEach(async () => {
@@ -87,6 +90,8 @@ beforeEach(async () => {
         });
       }
       if (mode === "timeout") throw new DOMException("Aborted", "AbortError");
+      if (mode === "network") throw new TypeError("fetch failed");
+      if (mode === "http") return new Response("interdit", { status: 403 });
       if (mode === "invalid") return new Response("not-json", { status: 200 });
       return Response.json({
         id: "5cc1b94a634f4165e96436c1",
@@ -99,7 +104,10 @@ beforeEach(async () => {
           releaseLock = resolve;
         });
       }
-      return Response.json(dvfRows());
+      return new Response(dvfCsv(), {
+        status: 200,
+        headers: { "Content-Type": "text/csv" },
+      });
     }
     throw new Error(`URL inattendue : ${url}`);
   };
@@ -133,6 +141,48 @@ function recompute(key: string, refreshExtract = false): DvfRecomputeInput {
 }
 
 describe("service de comparables DVF et caches D1", () => {
+  it("parse le CSV officiel sans perdre les zéros, les guillemets ou les types", () => {
+    const rows = parseDvfCsv(
+      dvfCsv([
+        dvfRow("mutation-csv", {
+          __id: 99,
+          adresse_nom_voie: 'RUE "A",\nBIS',
+          code_postal: "075011",
+          adresse_suffixe: null,
+          surface_terrain: null,
+        }),
+      ]),
+    );
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({
+      __id: 1,
+      id_mutation: "mutation-csv",
+      numero_disposition: "000001",
+      adresse_nom_voie: 'RUE "A",\nBIS',
+      code_postal: "075011",
+      adresse_suffixe: null,
+      surface_terrain: null,
+      code_type_local: 2,
+      valeur_fonciere: 700_000,
+      latitude: 48.851,
+    });
+  });
+
+  it("refuse un en-tête, une ligne ou des guillemets CSV invalides", () => {
+    const header = dvfCsv([]).trim();
+    const shortRow = Array.from({ length: 20 }, () => "x").join(",");
+    for (const value of [
+      "",
+      header.replace("id_mutation", "colonne_inconnue"),
+      `${header}\r\n${shortRow}`,
+      `${header}\r\n"guillemet-ouvert`,
+    ]) {
+      expect(() => parseDvfCsv(value)).toThrowError(
+        expect.objectContaining({ code: "dvf_invalid_response" }),
+      );
+    }
+  });
+
   it("réutilise le résultat puis l’extrait, historise et rejoue sans réseau", async () => {
     const first = await service.get(input(), "agent");
     expect(first.cache_hit).toBe(false);
@@ -236,11 +286,17 @@ describe("service de comparables DVF et caches D1", () => {
         }
         if (
           url.startsWith(
-            `https://tabular-api.data.gouv.fr/api/resources/${futureResourceId}/data/json/`,
+            `https://tabular-api.data.gouv.fr/api/resources/${futureResourceId}/data/csv/`,
           )
         ) {
-          return Response.json(
-            dvfRows().map((row) => ({ ...row, date_mutation: "2027-01-15" })),
+          return new Response(
+            dvfCsv(
+              dvfRows().map((row) => ({
+                ...row,
+                date_mutation: "2027-01-15",
+              })),
+            ),
+            { status: 200, headers: { "Content-Type": "text/csv" } },
           );
         }
         throw new Error(`URL inattendue : ${url}`);
@@ -270,6 +326,23 @@ describe("service de comparables DVF et caches D1", () => {
       status: 504,
       code: "dvf_source_timeout",
     });
+    mode = "network";
+    await expect(service.get(input())).rejects.toMatchObject({
+      status: 502,
+      code: "dvf_source_unavailable",
+      message: "La source DVF est injoignable",
+      details: {
+        hostname: "www.data.gouv.fr",
+        error_name: "TypeError",
+      },
+    });
+    mode = "http";
+    await expect(service.get(input())).rejects.toMatchObject({
+      status: 502,
+      code: "dvf_source_unavailable",
+      message: "La source DVF a répondu HTTP 403",
+      details: { hostname: "www.data.gouv.fr", status: 403 },
+    });
     mode = "invalid";
     await expect(service.get(input())).rejects.toMatchObject({
       status: 502,
@@ -284,6 +357,35 @@ describe("service de comparables DVF et caches D1", () => {
       .all();
     expect(locks.results).toHaveLength(0);
   }, 20_000);
+
+  it("borne la taille du CSV avant parsing et cache", async () => {
+    const limited = new DvfComparableService(database.db, repository, {
+      now: () => new Date(currentTime),
+      resources: [resource],
+      maxExtractBytes: 64,
+      fetchImpl: (async (input: RequestInfo | URL) => {
+        const url = String(input);
+        if (url === datasetUrl) {
+          return Response.json({
+            id: "5cc1b94a634f4165e96436c1",
+            resources: [dvfMetadata(DVF_TEST_RESOURCE_ID, delivery)],
+          });
+        }
+        return new Response(dvfCsv(), {
+          status: 200,
+          headers: { "Content-Type": "text/csv" },
+        });
+      }) as typeof fetch,
+    });
+    await expect(limited.get(input())).rejects.toMatchObject({
+      status: 502,
+      code: "dvf_extract_too_large",
+      details: { maximum_bytes: 64 },
+    });
+    expect(
+      await database.db.prepare("SELECT * FROM dvf_extracts").all(),
+    ).toMatchObject({ results: [] });
+  });
 
   it("refuse un second calcul simultané sans dupliquer les appels", async () => {
     mode = "lock";
@@ -318,9 +420,10 @@ describe("service de comparables DVF et caches D1", () => {
     ).rejects.toMatchObject({ status: 422, code: "dvf_location_required" });
     expect(calls).toHaveLength(0);
     for (const url of [
-      "https://example.com/api/resources/x/data/json/",
-      "http://tabular-api.data.gouv.fr/api/resources/57ec266f-be5f-4daf-a9ce-b3af60391708/data/json/",
-      "https://tabular-api.data.gouv.fr.evil.test/api/resources/57ec266f-be5f-4daf-a9ce-b3af60391708/data/json/",
+      "https://example.com/api/resources/x/data/csv/",
+      "http://tabular-api.data.gouv.fr/api/resources/57ec266f-be5f-4daf-a9ce-b3af60391708/data/csv/",
+      "https://tabular-api.data.gouv.fr.evil.test/api/resources/57ec266f-be5f-4daf-a9ce-b3af60391708/data/csv/",
+      "https://tabular-api.data.gouv.fr/api/resources/57ec266f-be5f-4daf-a9ce-b3af60391708/data/json/",
       "https://www.data.gouv.fr/api/1/datasets/5cc1b94a634f4165e96436c1/resources/57ec266f-be5f-4daf-a9ce-b3af60391708/extra",
     ]) {
       expect(() => assertDvfOfficialUrl(url)).toThrowError(

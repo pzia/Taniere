@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 export const DVF_ALGORITHM_VERSION = "dvf-scoring-v1";
-export const DVF_EXTRACTOR_VERSION = "tabular-json-v1";
+export const DVF_EXTRACTOR_VERSION = "tabular-csv-v2";
 export const DVF_RESOURCE_CATALOG_VERSION = "2026-10-20-v1";
 
 export const DVF_SCORE_LABELS = {
