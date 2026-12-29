@@ -43,6 +43,13 @@ import {
   NotFoundError,
   ValidationError,
 } from "./errors";
+import {
+  EXTERNAL_PROPERTY_RESULTS_ACTION_KEY,
+  externalPropertyResultsSubmissionSchema,
+  parseExternalPropertyResultsParameters,
+  serializeExternalPropertyResults,
+} from "../shared/external-property-results";
+import { executeExternalPropertyResults } from "./external-property-results";
 import type { AddressEnrichmentService } from "./address-enrichment";
 import type { Repository } from "./repository";
 
@@ -76,7 +83,9 @@ export class BusinessActionService {
       action.executor_key ??
       (action.key === "property.enrich_address"
         ? "property.enrich_address"
-        : null)
+        : action.key === EXTERNAL_PROPERTY_RESULTS_ACTION_KEY
+          ? EXTERNAL_PROPERTY_RESULTS_ACTION_KEY
+          : null)
     );
   }
 
@@ -93,6 +102,14 @@ export class BusinessActionService {
         `L’exécuteur ${executorKey} exige une cible property`,
       );
     }
+    if (
+      executorKey === EXTERNAL_PROPERTY_RESULTS_ACTION_KEY &&
+      target !== "global"
+    ) {
+      throw new ValidationError(
+        `L’exécuteur ${executorKey} exige une cible global`,
+      );
+    }
   }
 
   private executorStatus(
@@ -104,12 +121,18 @@ export class BusinessActionService {
       key ??
       (actionKey === "property.enrich_address"
         ? "property.enrich_address"
-        : null);
+        : actionKey === EXTERNAL_PROPERTY_RESULTS_ACTION_KEY
+          ? EXTERNAL_PROPERTY_RESULTS_ACTION_KEY
+          : null);
     const available =
-      target === "property" &&
-      this.repository &&
-      (effectiveKey === "property.add_comment" ||
-        (effectiveKey === "property.enrich_address" && this.addressEnrichment));
+      (target === "property" &&
+        this.repository &&
+        (effectiveKey === "property.add_comment" ||
+          (effectiveKey === "property.enrich_address" &&
+            this.addressEnrichment))) ||
+      (target === "global" &&
+        effectiveKey === EXTERNAL_PROPERTY_RESULTS_ACTION_KEY &&
+        this.repository);
     return available ? "available" : "integration_required";
   }
 
@@ -372,6 +395,42 @@ export class BusinessActionService {
     return action;
   }
 
+  private async actionParameterError(
+    action: BusinessAction,
+    parameters: Record<string, unknown>,
+  ): Promise<string | null> {
+    const genericError = businessParameterError(
+      action.parameter_schema,
+      parameters,
+    );
+    if (genericError) return genericError;
+    if (action.key !== EXTERNAL_PROPERTY_RESULTS_ACTION_KEY) return null;
+    let payload: ReturnType<typeof parseExternalPropertyResultsParameters>;
+    try {
+      payload = parseExternalPropertyResultsParameters(parameters);
+    } catch (error) {
+      return error instanceof Error
+        ? error.message
+        : "Paramètres de résultats externes invalides";
+    }
+    for (const propertyId of payload.context.reference_property_ids) {
+      const property = await this.db
+        .prepare("SELECT id FROM properties WHERE id = ?")
+        .bind(propertyId)
+        .first<Row>();
+      if (!property) return `Bien de référence introuvable : ${propertyId}`;
+    }
+    for (const limit of payload.context.destination_limits) {
+      const destination = await this.db
+        .prepare("SELECT id FROM destinations WHERE id = ? AND active = 1")
+        .bind(limit.destination_id)
+        .first<Row>();
+      if (!destination)
+        return `Destination inactive ou introuvable : ${limit.destination_id}`;
+    }
+    return null;
+  }
+
   private async assertTargets(
     targets: BusinessActionTargetVersion[],
   ): Promise<void> {
@@ -422,6 +481,33 @@ export class BusinessActionService {
     return this.mapProposal(row);
   }
 
+  async proposeExternalPropertyResults(
+    input: unknown,
+    author: Author,
+  ): Promise<BusinessActionProposal> {
+    const valid = externalPropertyResultsSubmissionSchema.parse(input);
+    return this.proposeBusinessAction(
+      {
+        action_key: EXTERNAL_PROPERTY_RESULTS_ACTION_KEY,
+        action_version: 1,
+        parameters: serializeExternalPropertyResults(valid),
+        justification: valid.justification,
+        evidence: valid.results.slice(0, 20).map((result) => ({
+          type: "listing" as const,
+          reference: result.source.key,
+          detail:
+            `${result.source.url} — score ${result.similarity.score} : ${result.similarity.justification}`.slice(
+              0,
+              2_000,
+            ),
+        })),
+        target_versions: [],
+        idempotency_key: valid.idempotency_key,
+      },
+      author,
+    );
+  }
+
   async proposeBusinessAction(
     input: BusinessActionProposalInput,
     author: Author,
@@ -440,8 +526,8 @@ export class BusinessActionService {
       valid.action_key,
       valid.action_version,
     );
-    const parameterError = businessParameterError(
-      action.parameter_schema,
+    const parameterError = await this.actionParameterError(
+      action,
       valid.parameters,
     );
     if (parameterError) {
@@ -652,8 +738,8 @@ export class BusinessActionService {
       if (proposal.status !== "proposed")
         throw this.invalidTransition(proposal);
       const parameters = valid.parameters!;
-      const parameterError = businessParameterError(
-        action.parameter_schema,
+      const parameterError = await this.actionParameterError(
+        action,
         parameters,
       );
       if (parameterError) throw new ValidationError(parameterError);
@@ -680,8 +766,8 @@ export class BusinessActionService {
       );
     }
     if (proposal.status !== "proposed") throw this.invalidTransition(proposal);
-    const parameterError = businessParameterError(
-      action.parameter_schema,
+    const parameterError = await this.actionParameterError(
+      action,
       proposal.parameters,
     );
     if (parameterError) throw new ValidationError(parameterError);
@@ -734,66 +820,93 @@ export class BusinessActionService {
     let auditStatus: string;
     let auditDetails: Record<string, unknown>;
     try {
-      const parameterError = businessParameterError(
-        action.parameter_schema,
+      const parameterError = await this.actionParameterError(
+        action,
         proposal.parameters,
       );
       if (parameterError) throw new ValidationError(parameterError);
       this.validateTargetCount(action, proposal.target_versions);
       await this.assertTargets(proposal.target_versions);
-      const target = proposal.target_versions[0]!;
       const executorKey = this.effectiveExecutorKey(action);
-      if (executorKey === "property.add_comment" && this.repository) {
-        const body = proposal.parameters.body;
-        if (typeof body !== "string") {
-          throw new ValidationError("Le commentaire doit être une chaîne");
-        }
-        const updated = await this.repository.addComment(
-          target.target_id,
-          { body, version: target.version },
-          "user",
-        );
-        outcome = {
-          status: "executed",
-          executionResult: {
-            property_id: target.target_id,
-            property_version: updated.version,
-          },
-          errorMessage: null,
-        };
-        auditStatus = "executed";
-        auditDetails = { property_id: target.target_id };
-      } else if (
-        executorKey === "property.enrich_address" &&
-        this.addressEnrichment
+      if (
+        executorKey === EXTERNAL_PROPERTY_RESULTS_ACTION_KEY &&
+        this.repository
       ) {
-        const enriched = await this.addressEnrichment.proposeFromAction(
-          { targetId: target.target_id, version: target.version },
-          proposal.parameters,
-          proposal.justification,
+        const result = await executeExternalPropertyResults(
+          this.db,
+          this.repository,
           proposal.id,
+          proposal.parameters,
         );
+        const failed = result.status === "failed";
         outcome = {
-          status: "executed",
-          executionResult: {
-            property_id: target.target_id,
-            property_version: enriched.property.version,
-            location_id: enriched.location_id,
-            location_status: "proposed",
-          },
-          errorMessage: null,
+          status: failed ? "failed" : "executed",
+          executionResult: result,
+          errorMessage: failed
+            ? "Tous les résultats externes ont échoué ; aucun faux succès n’est enregistré"
+            : null,
         };
-        auditStatus = "executed";
+        auditStatus = failed ? "failed" : "executed";
         auditDetails = {
-          property_id: target.target_id,
-          location_id: enriched.location_id,
+          imported_count: result.imported_count,
+          failed_count: result.failed_count,
+          write_occurred_count: result.write_occurred_count,
+          partial: result.partial,
         };
       } else {
-        throw new DomainError(
-          409,
-          "business_action_integration_required",
-          "Exécuteur allowlisté indisponible",
-        );
+        const target = proposal.target_versions[0]!;
+        if (executorKey === "property.add_comment" && this.repository) {
+          const body = proposal.parameters.body;
+          if (typeof body !== "string") {
+            throw new ValidationError("Le commentaire doit être une chaîne");
+          }
+          const updated = await this.repository.addComment(
+            target.target_id,
+            { body, version: target.version },
+            "user",
+          );
+          outcome = {
+            status: "executed",
+            executionResult: {
+              property_id: target.target_id,
+              property_version: updated.version,
+            },
+            errorMessage: null,
+          };
+          auditStatus = "executed";
+          auditDetails = { property_id: target.target_id };
+        } else if (
+          executorKey === "property.enrich_address" &&
+          this.addressEnrichment
+        ) {
+          const enriched = await this.addressEnrichment.proposeFromAction(
+            { targetId: target.target_id, version: target.version },
+            proposal.parameters,
+            proposal.justification,
+            proposal.id,
+          );
+          outcome = {
+            status: "executed",
+            executionResult: {
+              property_id: target.target_id,
+              property_version: enriched.property.version,
+              location_id: enriched.location_id,
+              location_status: "proposed",
+            },
+            errorMessage: null,
+          };
+          auditStatus = "executed";
+          auditDetails = {
+            property_id: target.target_id,
+            location_id: enriched.location_id,
+          };
+        } else {
+          throw new DomainError(
+            409,
+            "business_action_integration_required",
+            "Exécuteur allowlisté indisponible",
+          );
+        }
       }
     } catch (error) {
       const message = (

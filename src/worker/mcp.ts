@@ -7,6 +7,7 @@ import {
   businessActionProposalFilterSchema,
   businessActionProposalSchema,
 } from "../shared/business-actions";
+import { externalPropertyResultsSubmissionSchema } from "../shared/external-property-results";
 import { DEFAULT_TRAVEL_CONTEXT } from "../shared/travel-context";
 import {
   dvfComparablesGetSchema,
@@ -471,6 +472,21 @@ async function callTool(
             await businessActionDefinitions.listBusinessActionDefinitionProposals(
               filter,
             ),
+        },
+        env,
+      );
+    }
+    case "propose_external_property_results": {
+      const input = parseWithSchema(
+        args,
+        externalPropertyResultsSubmissionSchema,
+      );
+      return withDocs(
+        {
+          proposal: await businessActions.proposeExternalPropertyResults(
+            input,
+            "agent",
+          ),
         },
         env,
       );

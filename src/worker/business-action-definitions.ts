@@ -1,3 +1,4 @@
+import { EXTERNAL_PROPERTY_RESULTS_ACTION_KEY } from "../shared/external-property-results";
 import type { ZodTypeAny } from "zod";
 import {
   businessActionDefinitionActivationSchema,
@@ -372,7 +373,9 @@ export class BusinessActionDefinitionService {
       action.executor_key ??
       (action.key === "property.enrich_address"
         ? "property.enrich_address"
-        : null);
+        : action.key === EXTERNAL_PROPERTY_RESULTS_ACTION_KEY
+          ? EXTERNAL_PROPERTY_RESULTS_ACTION_KEY
+          : null);
     if (
       (executor === "property.add_comment" ||
         executor === "property.enrich_address") &&
@@ -380,6 +383,14 @@ export class BusinessActionDefinitionService {
     ) {
       throw new ValidationError(
         `L’exécuteur ${executor} exige une cible property`,
+      );
+    }
+    if (
+      executor === EXTERNAL_PROPERTY_RESULTS_ACTION_KEY &&
+      target !== "global"
+    ) {
+      throw new ValidationError(
+        `L’exécuteur ${executor} exige une cible global`,
       );
     }
   }

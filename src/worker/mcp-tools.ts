@@ -194,6 +194,189 @@ const businessDefinitionFields = {
   idempotency_key: { type: "string", minLength: 8, maxLength: 200 },
 };
 
+const externalSourceKey = {
+  type: "string",
+  minLength: 1,
+  maxLength: 80,
+  pattern: "^[a-z][a-z0-9_]*$",
+};
+const externalContextSchema = {
+  type: "object",
+  properties: {
+    reference_property_ids: {
+      type: "array",
+      minItems: 1,
+      maxItems: 20,
+      items: { type: "string", format: "uuid" },
+    },
+    source_keys: {
+      type: "array",
+      minItems: 1,
+      maxItems: 50,
+      items: externalSourceKey,
+    },
+    max_results_per_source: {
+      type: "integer",
+      minimum: 1,
+      maximum: 50,
+      default: 10,
+    },
+    criteria: {
+      type: "object",
+      properties: {
+        min_price_eur: { type: "integer", exclusiveMinimum: 0 },
+        max_price_eur: { type: "integer", exclusiveMinimum: 0 },
+        min_surface_m2: { type: "number", exclusiveMinimum: 0 },
+        max_surface_m2: { type: "number", exclusiveMinimum: 0 },
+        min_bedrooms: { type: "integer", minimum: 0, maximum: 100 },
+        max_bedrooms: { type: "integer", minimum: 0, maximum: 100 },
+        include_unavailable: { type: "boolean", default: false },
+      },
+      additionalProperties: false,
+      default: { include_unavailable: false },
+    },
+    destination_limits: destinationLimits,
+  },
+  required: ["reference_property_ids", "source_keys"],
+  additionalProperties: false,
+};
+const externalResultSchema = {
+  type: "object",
+  properties: {
+    address_label: { type: "string", minLength: 1, maxLength: 500 },
+    price_eur: { type: ["integer", "null"], exclusiveMinimum: 0 },
+    surface_m2: { type: ["number", "null"], exclusiveMinimum: 0 },
+    bedrooms: { type: ["integer", "null"], minimum: 0, maximum: 100 },
+    bedrooms_status: {
+      type: "string",
+      enum: ["confirmed", "approximate", "disputed", "unknown"],
+      default: "unknown",
+    },
+    description: { type: ["string", "null"], maxLength: 20_000, default: null },
+    status_code: {
+      type: "string",
+      minLength: 1,
+      maxLength: 80,
+      default: "to_visit",
+    },
+    source: {
+      type: "object",
+      properties: {
+        key: externalSourceKey,
+        label: { type: "string", minLength: 1, maxLength: 120 },
+        source_reference: {
+          type: ["string", "null"],
+          minLength: 1,
+          maxLength: 500,
+          default: null,
+        },
+        url: { type: "string", format: "uri", pattern: "^https://" },
+        observed_at: { type: "string", format: "date-time" },
+        availability: {
+          type: "string",
+          enum: ["unknown", "available", "unavailable", "archived"],
+          default: "unknown",
+        },
+        extraction_method: {
+          type: "string",
+          enum: ["api", "sitemap_jsonld", "html", "guided", "other"],
+        },
+        raw_values: {
+          type: "object",
+          properties: {
+            price: { type: ["string", "null"], maxLength: 200 },
+            surface: { type: ["string", "null"], maxLength: 200 },
+            bedrooms: { type: ["string", "null"], maxLength: 200 },
+          },
+          required: ["price", "surface", "bedrooms"],
+          additionalProperties: false,
+          default: { price: null, surface: null, bedrooms: null },
+        },
+      },
+      required: ["key", "label", "url", "observed_at", "extraction_method"],
+      additionalProperties: false,
+    },
+    similarity: {
+      type: "object",
+      properties: {
+        score: { type: "number", minimum: 0, maximum: 1 },
+        justification: { type: "string", minLength: 1, maxLength: 2000 },
+        reference_property_ids: {
+          type: "array",
+          minItems: 1,
+          maxItems: 20,
+          items: { type: "string", format: "uuid" },
+        },
+      },
+      required: ["score", "justification", "reference_property_ids"],
+      additionalProperties: false,
+    },
+    destination_checks: {
+      type: "array",
+      maxItems: 10,
+      items: {
+        type: "object",
+        properties: {
+          destination_id: { type: "string", format: "uuid" },
+          duration_seconds: {
+            type: "integer",
+            minimum: 1,
+            maximum: 86_400,
+          },
+          partial: { type: "boolean", default: false },
+          approximate: { type: "boolean", default: false },
+        },
+        required: ["destination_id", "duration_seconds"],
+        additionalProperties: false,
+      },
+      default: [],
+    },
+    possible_duplicate_property_ids: {
+      type: "array",
+      maxItems: 20,
+      items: { type: "string", format: "uuid" },
+      default: [],
+    },
+    review_action: {
+      type: "string",
+      enum: ["create", "attach"],
+      default: "create",
+    },
+    target_property_id: { type: "string", format: "uuid" },
+    target_version: version,
+  },
+  required: [
+    "address_label",
+    "price_eur",
+    "surface_m2",
+    "bedrooms",
+    "source",
+    "similarity",
+  ],
+  additionalProperties: false,
+};
+const externalSourceErrorSchema = {
+  type: "object",
+  properties: {
+    source_key: externalSourceKey,
+    kind: {
+      type: "string",
+      enum: [
+        "timeout",
+        "quota",
+        "challenge",
+        "unavailable",
+        "invalid_response",
+        "other",
+      ],
+    },
+    message: { type: "string", minLength: 1, maxLength: 1000 },
+    retryable: { type: "boolean", default: false },
+  },
+  required: ["source_key", "kind", "message"],
+  additionalProperties: false,
+};
+
 export const MCP_TOOL_DEFINITIONS: McpToolDefinition[] = [
   {
     name: "get_agent_documentation",
@@ -744,6 +927,32 @@ export const MCP_TOOL_DEFINITIONS: McpToolDefinition[] = [
         },
         action_key: { type: "string", minLength: 1, maxLength: 120 },
       },
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "propose_external_property_results",
+    description: `${write("properties")} Soumet les résultats normalisés d’un agent polyvalent externe à la revue utilisateur. Valide sources activées, critères, seuils stricts, quotas, scores, URL et doublons. Ne collecte rien, n’approuve rien et ne crée ou ne rattache rien avant acceptation puis exécution utilisateur séparées.`,
+    inputSchema: {
+      type: "object",
+      properties: {
+        context: externalContextSchema,
+        results: {
+          type: "array",
+          minItems: 1,
+          maxItems: 50,
+          items: externalResultSchema,
+        },
+        source_errors: {
+          type: "array",
+          maxItems: 20,
+          items: externalSourceErrorSchema,
+          default: [],
+        },
+        justification: { type: "string", minLength: 1, maxLength: 2000 },
+        idempotency_key: { type: "string", minLength: 8, maxLength: 200 },
+      },
+      required: ["context", "results", "justification", "idempotency_key"],
       additionalProperties: false,
     },
   },

@@ -1,5 +1,12 @@
 # Journal des changements du guide
 
+## docs 1.12.0 — API 1.12.0 — 2026-12-29
+
+- Ajout de `propose_external_property_results`, 33e outil MCP statique, pour soumettre les résultats normalisés d’un agent polyvalent externe à la revue utilisateur sans collecte réseau dans Taniere.
+- Le contexte impose biens de référence, sources activées, quotas, critères et seuils stricts. Les résultats conservent URL, date, valeurs brutes, scores justifiés, erreurs partielles et doublons potentiels ; les inconnus restent nuls.
+- La migration additive 0012 enregistre l’action globale allowlistée dans le catalogue existant. L’utilisateur peut modifier, accepter ou refuser, puis doit cliquer séparément sur `Importer après validation`.
+- L’import crée ou rattache uniquement après cette double validation, avec versions optimistes, observations datées et sourcées idempotentes et erreurs partielles explicites. Aucun doublon potentiel n’est importé et aucune fusion automatique n’est appelée.
+
 ## docs 1.11.0 — API 1.11.0 — 2026-12-29
 
 - Ajout de `list_listing_source_domains`, 32e outil MCP statique, pour donner à un agent polyvalent externe la liste des domaines immobiliers à explorer.
