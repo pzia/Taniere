@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { api, errorMessage } from "../api";
+import { EXTERNAL_PROPERTY_RESULTS_ACTION_KEY } from "../shared/external-property-results";
 import {
   authorLabels,
   businessActionDefinitionOperationLabels,
@@ -16,6 +17,8 @@ import type {
   BusinessActionProposal,
 } from "../shared/types";
 
+import { ExternalResultsReview } from "./ExternalResultsReview";
+
 const defaultSchema = JSON.stringify(
   {
     type: "object",
@@ -29,7 +32,11 @@ const defaultSchema = JSON.stringify(
   2,
 );
 
-export function BusinessActionsPanel() {
+export function BusinessActionsPanel({
+  onReferenceChanged,
+}: {
+  onReferenceChanged?: () => void | Promise<void>;
+} = {}) {
   const [actions, setActions] = useState<BusinessAction[]>([]);
   const [proposals, setProposals] = useState<BusinessActionProposal[]>([]);
   const [definitionProposals, setDefinitionProposals] = useState<
@@ -61,6 +68,11 @@ export function BusinessActionsPanel() {
       setLoading(false);
     }
   }, []);
+
+  const changeProposals = useCallback(async () => {
+    await reload();
+    await onReferenceChanged?.();
+  }, [onReferenceChanged, reload]);
 
   useEffect(() => {
     void reload();
@@ -163,7 +175,7 @@ export function BusinessActionsPanel() {
                   actions.find((action) => action.key === proposal.action_key)
                     ?.name ?? proposal.action_key
                 }
-                onChanged={reload}
+                onChanged={changeProposals}
               />
             ))}
           </section>
@@ -567,6 +579,9 @@ export function ProposalCard({
     }
   };
 
+  const externalResults =
+    proposal.action_key === EXTERNAL_PROPERTY_RESULTS_ACTION_KEY;
+
   return (
     <article className="card stack-form">
       <div className="section-header">
@@ -598,7 +613,25 @@ export function ProposalCard({
           Cibles : {JSON.stringify(proposal.target_versions)}
         </p>
       </details>
-      {proposal.status === "proposed" ? (
+      {externalResults ? (
+        <>
+          <ExternalResultsReview proposal={proposal} />
+          {proposal.status === "proposed" && (
+            <details className="technical-details">
+              <summary>Modifier les paramètres JSON</summary>
+              <label>
+                Paramètres à valider ou modifier
+                <textarea
+                  rows={7}
+                  spellCheck={false}
+                  value={parameters}
+                  onChange={(event) => setParameters(event.target.value)}
+                />
+              </label>
+            </details>
+          )}
+        </>
+      ) : proposal.status === "proposed" ? (
         <label>
           Paramètres à valider ou modifier
           <textarea
@@ -625,7 +658,9 @@ export function ProposalCard({
               disabled={busy}
               onClick={() => void review("modify", true)}
             >
-              Enregistrer la modification
+              {externalResults
+                ? "Enregistrer la modification JSON"
+                : "Enregistrer la modification"}
             </button>
             <button
               type="button"
@@ -644,7 +679,9 @@ export function ProposalCard({
             disabled={busy}
             onClick={() => void execute()}
           >
-            Exécuter maintenant
+            {externalResults
+              ? "Importer après validation"
+              : "Exécuter maintenant"}
           </button>
         )}
         {["proposed", "accepted", "integration_required"].includes(

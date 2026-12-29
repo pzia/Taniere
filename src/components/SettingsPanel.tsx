@@ -108,7 +108,9 @@ export function SettingsPanel({
             onChanged={onReferenceChanged}
           />
         )}
-        {tab === "actions" && <BusinessActionsPanel />}
+        {tab === "actions" && (
+          <BusinessActionsPanel onReferenceChanged={onReferenceChanged} />
+        )}
         {tab === "travel" && (
           <TravelSection jobs={jobs} onChanged={onReferenceChanged} />
         )}

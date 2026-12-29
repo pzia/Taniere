@@ -13,6 +13,7 @@ const topics = {
     "set_property_metadata",
     "add_listing_observation",
     "list_listing_source_domains",
+    "propose_external_property_results",
     "propose_property_merge",
     "list_property_merge_proposals",
     "detect_listing_photo_urls",
@@ -26,7 +27,11 @@ const topics = {
     "propose_business_action",
     "list_business_action_proposals",
   ],
-  search: ["search_properties", "list_destinations"],
+  search: [
+    "search_properties",
+    "list_destinations",
+    "propose_external_property_results",
+  ],
   locations: [
     "search_address",
     "update_property_location",
