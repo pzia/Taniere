@@ -396,7 +396,7 @@ describe("interfaces UI et MCP de détection", () => {
     const toolsBody = (await toolsResponse.json()) as {
       result?: { tools?: Array<{ name: string }> };
     };
-    expect(toolsBody.result?.tools).toHaveLength(31);
+    expect(toolsBody.result?.tools).toHaveLength(32);
     expect(toolsBody.result?.tools?.map((tool) => tool.name)).toContain(
       "detect_listing_photo_urls",
     );

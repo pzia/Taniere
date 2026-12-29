@@ -35,8 +35,8 @@
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["RateLimiter"] }],
   "vars": {
     "ENVIRONMENT": "dev",
-    "API_VERSION": "1.10.0",
-    "DOCS_VERSION": "1.10.0",
+    "API_VERSION": "1.11.0",
+    "DOCS_VERSION": "1.11.0",
     "TRAVEL_PROVIDER": "prim",
     "PRIM_BASE_URL": "https://prim.iledefrance-mobilites.fr/marketplace/v2/navitia",
     "PRIM_WALK_VERIFIED": "false",
@@ -83,8 +83,8 @@
       "migrations": [{ "tag": "v1", "new_sqlite_classes": ["RateLimiter"] }],
       "vars": {
         "ENVIRONMENT": "preprod",
-        "API_VERSION": "1.10.0",
-        "DOCS_VERSION": "1.10.0",
+        "API_VERSION": "1.11.0",
+        "DOCS_VERSION": "1.11.0",
         "TRAVEL_PROVIDER": "prim",
         "PRIM_BASE_URL": "https://prim.iledefrance-mobilites.fr/marketplace/v2/navitia",
         "PRIM_WALK_VERIFIED": "false",
@@ -130,8 +130,8 @@
       "migrations": [{ "tag": "v1", "new_sqlite_classes": ["RateLimiter"] }],
       "vars": {
         "ENVIRONMENT": "production",
-        "API_VERSION": "1.10.0",
-        "DOCS_VERSION": "1.10.0",
+        "API_VERSION": "1.11.0",
+        "DOCS_VERSION": "1.11.0",
         "TRAVEL_PROVIDER": "prim",
         "PRIM_BASE_URL": "https://prim.iledefrance-mobilites.fr/marketplace/v2/navitia",
         "PRIM_WALK_VERIFIED": "false",

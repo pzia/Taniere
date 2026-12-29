@@ -211,7 +211,7 @@ describe("contrat REST, MCP et UI des comparables", () => {
 
     const tools = await mcp("tools/list");
     const names = tools.body.result?.tools?.map((tool) => tool.name) ?? [];
-    expect(names).toHaveLength(31);
+    expect(names).toHaveLength(32);
     expect(names).toEqual(
       expect.arrayContaining([
         "get_property_comparables",

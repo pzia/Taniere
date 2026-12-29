@@ -4,11 +4,19 @@
 
 Les identifiants UUID et numériques sont immuables. `create_property` exige une `idempotency_key` stable. Même clé et même corps : retourner la réponse initiale. Même clé et corps différent : signaler le conflit. `update_property` exige la version lue et refuse `user_notes` et `agent_notes`.
 
-`add_listing_observation` conserve une valeur datée et sourcée liée à une URL, y compris lorsqu’elle contredit le noyau ou une autre annonce. Ne jamais écraser ces observations pour résoudre un conflit. Les URL portent aussi `last_verified_at`, `link_status` et `availability`, renseignés manuellement par l’utilisateur ; aucun scraping automatique n’est autorisé.
+`add_listing_observation` conserve une valeur datée et sourcée liée à une URL, y compris lorsqu’elle contredit le noyau ou une autre annonce. Ne jamais écraser ces observations pour résoudre un conflit. Les URL portent aussi `last_verified_at`, `link_status` et `availability`, renseignés manuellement par l’utilisateur ; aucun scraping automatique n’est effectué par Taniere.
 
 `propose_property_merge` crée une proposition de doublon avec les versions des deux fiches et un motif. Seule la revue utilisateur peut l’accepter. L’acceptation rattache la source sans supprimer ses données et la masque des candidats par défaut.
 
 Une métadonnée ne reçoit une valeur que si sa définition est `active`. `set_property_metadata` exige `source = "agent"`, la version lue et une valeur compatible avec le type. `propose_metadata_definition` crée toujours une définition `proposed` soumise à validation utilisateur. Respecter le type, l’unité et les valeurs d’énumération. `storage.cellar` et `bathroom.type` sont des métadonnées typées actives.
+
+## Domaines de recherche par agent externe
+
+`list_listing_source_domains` est un outil MCP authentifié en lecture seule. Il fusionne le catalogue paramétré avec les domaines normalisés présents dans `property_urls`. Les domaines déjà catalogués portent `present_in_taniere=true` ; les inconnus portent `status="discovered"`, `origin="taniere"` et restent explicitement non vérifiés. `include_candidates=true` ajoute les agences candidates non qualifiées. Les redirecteurs exclus, comme `share.google`, ne sont jamais retournés.
+
+La réponse contient une liste simple `domains` et le détail `sources`, sans URL de fiche, adresse ou paramètre de recherche personnel. `added_from_taniere` identifie les seuls domaines ajoutés par rapport au catalogue et `ignored_invalid_url_count` trace les URL illisibles. L’outil ne fait aucun appel réseau et ne crée aucune tâche de collecte.
+
+L’agent polyvalent exploite ces domaines avec ses propres outils, dans le respect des conditions des sites et sans contournement de CAPTCHA, authentification, challenge ou quota. Taniere ne fournit aucun adaptateur WordPress, sitemap, JSON-LD ou HTML pour cette recherche. Tout résultat destiné à créer un bien ou à fusionner des fiches doit suivre une validation utilisateur explicite ; cet outil ne modifie aucune donnée.
 
 ## Photos et détection dans les annonces
 

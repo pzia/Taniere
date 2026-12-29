@@ -12,6 +12,7 @@ import {
   dvfComparablesGetSchema,
   dvfComparablesRecomputeSchema,
 } from "../shared/dvf-comparables";
+import { listListingSourceDomains } from "../shared/listing-source-domains";
 import { AddressEnrichmentService } from "./address-enrichment";
 import { AGENT_DOCS, AGENT_DOCS_UPDATED_AT } from "./generated/agent-docs";
 import type { AgentDocTopic } from "./generated/agent-docs";
@@ -170,6 +171,24 @@ async function callTool(
         sort: "updated_desc",
       });
       return withDocs({ properties }, env);
+    }
+    case "list_listing_source_domains": {
+      const { include_candidates: includeCandidates } = parseWithSchema(
+        args,
+        z
+          .object({
+            include_candidates: z.boolean().optional().default(false),
+          })
+          .strict(),
+      );
+      const taniere = await repository.listListingSourceDomainInventory();
+      return withDocs(
+        listListingSourceDomains({
+          includeCandidates,
+          taniere,
+        }),
+        env,
+      );
     }
     case "get_property": {
       const { id } = parseWithSchema(

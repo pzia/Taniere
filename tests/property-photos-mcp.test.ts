@@ -101,7 +101,7 @@ async function callTool(name: string, args: Record<string, unknown>) {
 describe("photos et couverture via MCP", () => {
   it("ajoute une photo agent idempotente et sa couverture dans la même version", async () => {
     const tools = await rpc("tools/list");
-    expect(tools.body.result?.tools).toHaveLength(31);
+    expect(tools.body.result?.tools).toHaveLength(32);
     expect(tools.body.result?.tools?.map((tool) => tool.name)).toEqual(
       expect.arrayContaining([
         "add_property_photo",
@@ -125,7 +125,7 @@ describe("photos et couverture via MCP", () => {
       ?.structuredContent as unknown as PhotoMutation;
     expect(mutation).toMatchObject({
       replayed: false,
-      docs_version: "1.10.0",
+      docs_version: "1.11.0",
       property: {
         version: 2,
         cover_photo: {
@@ -169,7 +169,7 @@ describe("photos et couverture via MCP", () => {
     expect(conflicting.body.result?.isError).toBe(true);
     expect(conflicting.body.result?.structuredContent).toMatchObject({
       error: { code: "version_conflict" },
-      docs_version: "1.10.0",
+      docs_version: "1.11.0",
     });
 
     const invalidUrl = await callTool("add_property_photo", {
