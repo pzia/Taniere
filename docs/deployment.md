@@ -117,6 +117,12 @@ La version API/docs 1.10.0 applique la migration additive 0011 et ajoute l’ong
 
 Après déploiement, ouvrir un bien de test avec localisation courante, charger cinq comparables puis reload pour vérifier `cache_hit`. Tester « Recalculer » sans nouvelle requête d’extrait, « Actualiser l’extrait DVF », le rejeu MCP idempotent et le conflit de version. Recetter une adresse réelle non sensible ou une parcelle publique, la pertinence des distances et surfaces, les avertissements de source partielle et l’attribution DGFiP/data.gouv.fr Licence Ouverte 2.0. Surveiller les quotas TabularAPI ; aucun appel DVF ne doit avoir lieu à la simple ouverture d’une fiche ou pendant la CI.
 
+### Domaines sources pour agent externe
+
+La version API/docs 1.11.0 ajoute l’outil MCP en lecture seule `list_listing_source_domains`, sans migration ni appel sortant. Il fusionne les domaines paramétrés avec ceux des URL enregistrées dans Taniere. Les inconnus sont marqués `discovered` et ne sont pas présentés comme vérifiés ; `include_candidates=true` ajoute les agences candidates. Aucun scraper, adaptateur de sitemap ou exécuteur multi-sites n’est déployé.
+
+Après déploiement, appeler `tools/list` avec le secret MCP utilisateur puis `tools/call` sur `list_listing_source_domains` avec `{}` et avec `{"include_candidates":true}`. Vérifier que les domaines d’une fiche de test apparaissent, qu’un domaine inconnu est marqué `origin="taniere"`, que `share.google` reste exclu et qu’aucune URL de fiche n’apparaît dans la réponse. L’agent polyvalent utilisera ensuite ses propres outils de recherche ; sa recette et le respect des conditions des sites restent externes à Taniere.
+
 ### Détection des photos d’annonces
 
 La version API/docs 1.8.0 ajoute la détection à la demande des URL de photos dans le HTML public d’une annonce, depuis la fiche du bien ou via MCP. Une blacklist intégrée bloque les destinations locales, privées, de métadonnées et sensibles ; HTTPS, les redirections, les timeouts et les tailles de réponse sont contrôlés. Pour ajouter des domaines à bloquer, renseigner `LISTING_PHOTO_BLOCKED_DOMAINS` dans `wrangler.jsonc` avec une liste séparée par des virgules, puis committer et déployer : `wrangler.local.jsonc` est régénéré depuis ce fichier. Une valeur vide conserve la blacklist intégrée ; il n’existe pas de whitelist.

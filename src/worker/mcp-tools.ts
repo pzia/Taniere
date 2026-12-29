@@ -228,6 +228,22 @@ export const MCP_TOOL_DEFINITIONS: McpToolDefinition[] = [
     },
   },
   {
+    name: "list_listing_source_domains",
+    description: `${read("properties")} Retourne les domaines à explorer par un agent polyvalent externe, enrichis avec ceux des URL de biens Taniere. Lecture seule, aucun appel réseau, aucune URL de fiche retournée et aucune collecte par Taniere.`,
+    inputSchema: {
+      type: "object",
+      properties: {
+        include_candidates: {
+          type: "boolean",
+          default: false,
+          description:
+            "Ajoute les agences candidates non qualifiées ; les domaines discovered présents dans Taniere sont toujours inclus",
+        },
+      },
+      additionalProperties: false,
+    },
+  },
+  {
     name: "get_property",
     description: `${read("properties")} Retourne le détail, les deux notes, les commentaires, les URL, les photos explicitement associées et tout l’historique des localisations avec preuves, rayons et scores.`,
     inputSchema: {

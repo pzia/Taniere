@@ -559,7 +559,7 @@ describe("action métier et contrat MCP", () => {
   it("expose l’enrichissement d’adresse et retourne docs_version lors de l’appel", async () => {
     const fixture = await createFixture();
     const tools = await mcpRpc("tools/list", {});
-    expect(tools.result?.tools).toHaveLength(31);
+    expect(tools.result?.tools).toHaveLength(32);
     expect(tools.result?.tools?.map((tool) => tool.name)).toContain(
       "propose_address_enrichment",
     );
@@ -573,7 +573,7 @@ describe("action métier et contrat MCP", () => {
     expect(response.result?.structuredContent).toMatchObject({
       location_id: expect.any(String),
       replayed: false,
-      docs_version: "1.10.0",
+      docs_version: "1.11.0",
     });
   });
 });

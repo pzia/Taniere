@@ -1,5 +1,7 @@
 import type { z } from "zod";
 import { filterProperties, evaluateTravel } from "../shared/filters";
+import { normalizeListingSourceDomain } from "../shared/listing-source-domains";
+import type { ListingSourceDomainInventory } from "../shared/listing-source-domains";
 import {
   DEFAULT_TRAVEL_CONTEXT,
   EMPTY_TRAVEL_ENGINE_VERSIONS,
@@ -544,6 +546,26 @@ export class Repository {
       { candidates_only: false, destination_limits: [] },
       destinations,
     ) as PropertyDetail;
+  }
+
+  async listListingSourceDomainInventory(): Promise<ListingSourceDomainInventory> {
+    const result = await this.db
+      .prepare("SELECT url FROM property_urls")
+      .all<Row>();
+    const domains = new Set<string>();
+    let invalidUrlCount = 0;
+    for (const row of result.results ?? []) {
+      const value = asString(row.url);
+      const domain = /^https?:\/\//i.test(value)
+        ? normalizeListingSourceDomain(value)
+        : null;
+      if (domain) domains.add(domain);
+      else invalidUrlCount += 1;
+    }
+    return {
+      domains: [...domains].sort((left, right) => left.localeCompare(right)),
+      invalidUrlCount,
+    };
   }
 
   async listProperties(filters: PropertyFilters): Promise<Property[]> {

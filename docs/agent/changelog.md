@@ -1,5 +1,11 @@
 # Journal des changements du guide
 
+## docs 1.11.0 — API 1.11.0 — 2026-12-29
+
+- Ajout de `list_listing_source_domains`, 32e outil MCP statique, pour donner à un agent polyvalent externe la liste des domaines immobiliers à explorer.
+- L’outil fusionne le catalogue paramétré avec les domaines des URL Taniere : `discovered` et `origin="taniere"` identifient les inconnus non vérifiés, `present_in_taniere` marque les domaines déjà connus et `include_candidates=true` ajoute les candidates. Les redirecteurs exclus restent omis.
+- Aucune collecte n’est implémentée dans Taniere : pas d’appel réseau, de sitemap, d’adaptateur HTML/JSON-LD ou d’exécuteur de recherche multi-sites. Aucune URL de fiche n’est retournée par ce catalogue et aucune création ou fusion n’est déclenchée.
+
 ## docs 1.10.0 — API 1.10.0 — 2026-12-28
 
 - Ajout de `get_property_comparables` et `recompute_property_comparables`, portant le MCP à 31 outils statiques, ainsi que des routes REST authentifiées et de l’onglet UI « Comparables ».
