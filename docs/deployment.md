@@ -121,6 +121,8 @@ La version API/docs 1.13.0 remplace l’export JSON TabularAPI par `/data/csv/`,
 
 La version API/docs 1.13.1 ajoute le flag Wrangler `fetch_redirect_error`, requis par `redirect: "error"` avec la date de compatibilité `2026-08-06`. Sans ce flag, Cloudflare lève un `TypeError` avant l’envoi de la requête au catalogue data.gouv.fr ; le runtime local `workerd 2026-12-17` a reproduit puis validé sa disparition avec le flag. Cette modification Wrangler porte `manual-required` et ne change ni les URL, ni le CSV, ni les caches. Après `npm run update:deploy`, vérifier que le guide MCP annonce bien **1.13.1**, puis recetter le chargement et l’actualisation des comparables depuis le Worker déployé.
 
+La version API/docs 1.13.2 remplace `redirect: "error"` par `redirect: "manual"` et retire le flag devenu inutile. Les redirections sont refusées avec `dvf_invalid_redirect`, le statut et seulement le hostname de destination. Les exceptions ajoutent `error_message` avec query strings supprimées et limite de 500 caractères. Après `npm run update:deploy`, vérifier le guide **1.13.2** puis recetter les comparables. Si l’erreur persiste, transmettre uniquement `hostname`, `error_name`, `error_message` ou les détails `dvf_invalid_redirect`, sans HAR brut, cookie, URL complète ni donnée de fiche.
+
 ### Domaines sources pour agent externe
 
 La version API/docs 1.11.0 ajoute l’outil MCP en lecture seule `list_listing_source_domains`, sans migration ni appel sortant. Il fusionne les domaines paramétrés avec ceux des URL enregistrées dans Taniere. Les inconnus sont marqués `discovered` et ne sont pas présentés comme vérifiés ; `include_candidates=true` ajoute les agences candidates. Aucun scraper, adaptateur de sitemap ou exécuteur multi-sites n’est déployé.

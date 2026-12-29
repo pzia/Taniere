@@ -573,7 +573,7 @@ describe("action métier et contrat MCP", () => {
     expect(response.result?.structuredContent).toMatchObject({
       location_id: expect.any(String),
       replayed: false,
-      docs_version: "1.13.1",
+      docs_version: "1.13.2",
     });
   });
 });

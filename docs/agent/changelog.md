@@ -1,5 +1,11 @@
 # Journal des changements du guide
 
+## docs 1.13.2 — API 1.13.2 — 2026-12-29
+
+- Remplace `redirect: "error"` par `redirect: "manual"` dans le client DVF et refuse explicitement les redirections 301/302/303/307/308 avec `dvf_invalid_redirect`, leur statut et seulement le hostname de destination. Le flag `fetch_redirect_error` devient inutile et est retiré.
+- Les erreurs `fetch` ajoutent `error_message` avec les query strings des URL supprimées et une limite de 500 caractères, pour distinguer DNS, TLS et réseau sans exposer les coordonnées de recherche. L’appel réel du catalogue réussit dans `workerd` en mode manuel sans flag.
+- Cette version fiabilise la gestion des redirections et le diagnostic ; une éventuelle erreur réseau propre au Worker déployé doit encore être confirmée par la recette réelle.
+
 ## docs 1.13.1 — API 1.13.1 — 2026-12-29
 
 - Corrige l’échec DVF avant réseau causé par `redirect: "error"` avec la date de compatibilité `2026-08-06` : le flag Cloudflare `fetch_redirect_error` est maintenant explicite dans Wrangler pour dev, preprod et production.

@@ -3,7 +3,6 @@
   "name": "taniere",
   "main": "src/worker/index.ts",
   "compatibility_date": "2026-08-06",
-  "compatibility_flags": ["fetch_redirect_error"],
   "assets": {
     "directory": "./dist",
     "binding": "ASSETS",
@@ -36,8 +35,8 @@
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["RateLimiter"] }],
   "vars": {
     "ENVIRONMENT": "dev",
-    "API_VERSION": "1.13.1",
-    "DOCS_VERSION": "1.13.1",
+    "API_VERSION": "1.13.2",
+    "DOCS_VERSION": "1.13.2",
     "TRAVEL_PROVIDER": "prim",
     "PRIM_BASE_URL": "https://prim.iledefrance-mobilites.fr/marketplace/v2/navitia",
     "PRIM_WALK_VERIFIED": "false",
@@ -84,8 +83,8 @@
       "migrations": [{ "tag": "v1", "new_sqlite_classes": ["RateLimiter"] }],
       "vars": {
         "ENVIRONMENT": "preprod",
-        "API_VERSION": "1.13.1",
-        "DOCS_VERSION": "1.13.1",
+        "API_VERSION": "1.13.2",
+        "DOCS_VERSION": "1.13.2",
         "TRAVEL_PROVIDER": "prim",
         "PRIM_BASE_URL": "https://prim.iledefrance-mobilites.fr/marketplace/v2/navitia",
         "PRIM_WALK_VERIFIED": "false",
@@ -131,8 +130,8 @@
       "migrations": [{ "tag": "v1", "new_sqlite_classes": ["RateLimiter"] }],
       "vars": {
         "ENVIRONMENT": "production",
-        "API_VERSION": "1.13.1",
-        "DOCS_VERSION": "1.13.1",
+        "API_VERSION": "1.13.2",
+        "DOCS_VERSION": "1.13.2",
         "TRAVEL_PROVIDER": "prim",
         "PRIM_BASE_URL": "https://prim.iledefrance-mobilites.fr/marketplace/v2/navitia",
         "PRIM_WALK_VERIFIED": "false",
