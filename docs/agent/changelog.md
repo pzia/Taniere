@@ -1,5 +1,11 @@
 # Journal des changements du guide
 
+## docs 1.13.0 — API 1.13.0 — 2026-12-29
+
+- Les comparables DVF utilisent désormais l’export CSV officiel TabularAPI au lieu de l’export JSON. À filtres identiques sur la requête de diagnostic par défaut, le CSV reste sous la limite de 8 Mo alors que le JSON la dépassait ; les filtres, le scoring et les contrats REST/MCP sont inchangés.
+- Le parseur valide les 21 colonnes, le BOM, les CRLF, les guillemets et les virgules, conserve les identifiants à zéros et convertit les colonnes numériques. La version d’extracteur `tabular-csv-v2` invalide les anciens caches JSON sans migration D1.
+- Les erreurs réseau exposent uniquement le host et `error_name`, distinctement des statuts HTTP et timeouts. Les tests restent entièrement simulés ; la recette DVF réelle après déploiement manuel demeure requise.
+
 ## docs 1.12.0 — API 1.12.0 — 2026-12-29
 
 - Ajout de `propose_external_property_results`, 33e outil MCP statique, pour soumettre les résultats normalisés d’un agent polyvalent externe à la revue utilisateur sans collecte réseau dans Taniere.

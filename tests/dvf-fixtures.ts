@@ -143,6 +143,44 @@ export function dvfRows(): DvfRawRow[] {
   ];
 }
 
+const DVF_CSV_COLUMNS = [
+  "id_mutation",
+  "date_mutation",
+  "numero_disposition",
+  "nature_mutation",
+  "valeur_fonciere",
+  "adresse_numero",
+  "adresse_suffixe",
+  "adresse_nom_voie",
+  "code_postal",
+  "code_commune",
+  "nom_commune",
+  "id_parcelle",
+  "ancien_id_parcelle",
+  "nombre_lots",
+  "code_type_local",
+  "type_local",
+  "surface_reelle_bati",
+  "nombre_pieces_principales",
+  "surface_terrain",
+  "longitude",
+  "latitude",
+] as const;
+
+function csvCell(value: unknown): string {
+  if (value === null || value === undefined) return "";
+  const text = String(value);
+  return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+}
+
+export function dvfCsv(rows = dvfRows()): string {
+  const header = DVF_CSV_COLUMNS.join(",");
+  const lines = rows.map((row) =>
+    DVF_CSV_COLUMNS.map((column) => csvCell(row[column])).join(","),
+  );
+  return `\uFEFF${[header, ...lines].join("\r\n")}\r\n`;
+}
+
 export function dvfSource(rows = dvfRows()): DvfSourceRows {
   return {
     resource_id: DVF_TEST_RESOURCE_ID,

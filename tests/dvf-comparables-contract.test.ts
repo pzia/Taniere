@@ -16,7 +16,7 @@ import { handleMcp } from "../src/worker/mcp";
 import { DVF_RESOURCES } from "../src/worker/dvf-comparables";
 import { Repository } from "../src/worker/repository";
 import { createTestDatabase, testEnv } from "./helpers";
-import { DVF_TEST_RESOURCE_ID, dvfMetadata, dvfRows } from "./dvf-fixtures";
+import { DVF_TEST_RESOURCE_ID, dvfCsv, dvfMetadata } from "./dvf-fixtures";
 
 interface RpcBody {
   result?: {
@@ -116,10 +116,13 @@ beforeEach(async () => {
     if (url.startsWith("https://tabular-api.data.gouv.fr/api/resources/")) {
       if (
         url.startsWith(
-          `https://tabular-api.data.gouv.fr/api/resources/${DVF_TEST_RESOURCE_ID}/data/json/`,
+          `https://tabular-api.data.gouv.fr/api/resources/${DVF_TEST_RESOURCE_ID}/data/csv/`,
         )
       ) {
-        return Response.json(dvfRows());
+        return new Response(dvfCsv(), {
+          status: 200,
+          headers: { "Content-Type": "text/csv" },
+        });
       }
       return new Response("indisponible", { status: 404 });
     }

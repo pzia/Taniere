@@ -16,8 +16,8 @@ const required = [
   ],
   [
     initial,
-    "## Contrat applicable — API/docs 1.12.0",
-    "contrat courant 1.12.0",
+    "## Contrat applicable — API/docs 1.13.0",
+    "contrat courant 1.13.0",
   ],
   [initial, "`bedrooms` est nullable", "chambres nullable"],
   [initial, "`listing_observations`", "observations sourcées"],
@@ -57,7 +57,11 @@ const required = [
     "## 18. Domaines sources pour agent polyvalent",
     "catalogue de domaines dans l’addendum",
   ],
-  [addendum, "list_listing_source_domains", "outil de domaines dans l’addendum"],
+  [
+    addendum,
+    "list_listing_source_domains",
+    "outil de domaines dans l’addendum",
+  ],
   [
     addendum,
     "## 19. Revue des résultats immobiliers externes",
@@ -68,6 +72,12 @@ const required = [
     "propose_external_property_results",
     "soumission externe dans l’addendum",
   ],
+  [
+    addendum,
+    "## 20. Export CSV des comparables DVF — API/docs 1.13.0",
+    "export CSV DVF dans l’addendum",
+  ],
+  [addendum, "tabular-csv-v2", "version d’extracteur CSV dans l’addendum"],
   [addendum, "businessday_0800_fr", "contexte temporel dans l’addendum"],
   [addendum, "blacklist", "blacklist réseau dans l’addendum"],
   [addendum, "PRIM est le fournisseur unique", "mobilité PRIM dans l’addendum"],
@@ -75,7 +85,7 @@ const required = [
   [readme, "archive historique 0.7", "lien vers l’archive dans le README"],
   [
     readme,
-    "contrat applicable est API/docs 1.12.0",
+    "contrat applicable est API/docs 1.13.0",
     "version courante dans le README",
   ],
   [deployment, "npm run update:deploy", "commande de mise à jour documentée"],
@@ -97,5 +107,5 @@ for (const [content, link, label] of [
 }
 
 console.log(
-  "Specifications alignées : archive 0.7, contrat 1.12.0 et liens de déploiement valides.",
+  "Specifications alignées : archive 0.7, contrat 1.13.0 et liens de déploiement valides.",
 );
