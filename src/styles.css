@@ -814,6 +814,15 @@ h3 {
   gap: 0.55rem;
   min-width: 0;
 }
+.map-summary-primary,
+.map-summary-secondary {
+  display: grid;
+  gap: 0.55rem;
+  min-width: 0;
+}
+.map-summary-open-compact {
+  display: none;
+}
 .map-property-summary h3,
 .map-property-summary p {
   margin: 0;
@@ -917,6 +926,11 @@ h3 {
 .modal-header h2 {
   margin-bottom: 0.25rem;
   overflow-wrap: anywhere;
+}
+.editor-back-button {
+  flex: 0 0 auto;
+  min-height: 44px;
+  white-space: nowrap;
 }
 .modal-body {
   flex: 1 1 auto;
@@ -1085,9 +1099,30 @@ h3 {
   }
   .leaflet-popup-content-wrapper {
     max-width: calc(100vw - 32px);
+    max-height: 45vh;
+    max-height: 45dvh;
+    overflow: auto;
   }
   .leaflet-popup-content {
     max-width: calc(100vw - 64px);
+    margin: 0.75rem;
+  }
+  .map-property-summary,
+  .map-summary-primary {
+    gap: 0.4rem;
+  }
+  .map-summary-secondary,
+  .map-summary-open-full {
+    display: none;
+  }
+  .map-summary-open-compact {
+    display: inline;
+  }
+  .map-property-summary h3 {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
   }
   .modal-backdrop {
     padding: 0;
@@ -1098,6 +1133,16 @@ h3 {
     max-height: 96vh;
     max-height: 96dvh;
     border-radius: 0.8rem 0.8rem 0 0;
+  }
+  .modal.property-editor {
+    height: 96vh;
+    height: 96dvh;
+  }
+  .map-editor-header {
+    flex-direction: column;
+  }
+  .map-editor-header .editor-back-button {
+    width: 100%;
   }
   .modal-header,
   .modal-body {

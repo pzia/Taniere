@@ -117,6 +117,7 @@ export function PropertyMap({
       const element = marker.getElement();
       if (element) {
         element.tabIndex = 0;
+        element.dataset.propertyId = property.id;
         element.setAttribute("role", "button");
         element.setAttribute(
           "aria-label",

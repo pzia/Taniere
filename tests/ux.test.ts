@@ -3,7 +3,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { EmptyResults } from "../src/components/EmptyResults";
-import { Modal } from "../src/components/Modal";
+import { Modal, restoreModalFocus } from "../src/components/Modal";
 import { Tabs } from "../src/components/Tabs";
 import { ViewSwitcher } from "../src/components/ViewSwitcher";
 import {
@@ -151,6 +151,40 @@ describe("accessibilité clavier", () => {
     expect(markup).toContain('aria-modal="true"');
     expect(markup).toContain('aria-labelledby="titre-test"');
     expect(markup).toContain('tabindex="-1"');
+  });
+
+  it("restaure le déclencheur connecté ou le marqueur de repli", () => {
+    let triggerFocus = 0;
+    let fallbackFocus = 0;
+    const fallback = () => {
+      fallbackFocus += 1;
+    };
+    const connected = {
+      isConnected: true,
+      tabIndex: 0,
+      focus: () => {
+        triggerFocus += 1;
+      },
+    } as HTMLElement;
+    restoreModalFocus(connected, fallback);
+    expect(triggerFocus).toBe(1);
+    expect(fallbackFocus).toBe(0);
+
+    const disconnected = {
+      isConnected: false,
+      tabIndex: 0,
+      focus: () => {
+        triggerFocus += 1;
+      },
+    } as HTMLElement;
+    restoreModalFocus(disconnected, fallback);
+    restoreModalFocus(null, fallback);
+    restoreModalFocus(
+      { isConnected: true, tabIndex: -1 } as HTMLElement,
+      fallback,
+    );
+    expect(triggerFocus).toBe(1);
+    expect(fallbackFocus).toBe(3);
   });
 
   it("garantit un anneau de focus contrasté sur les fonds courants", () => {

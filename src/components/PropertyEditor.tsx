@@ -27,6 +27,8 @@ interface PropertyEditorProps {
   definitions: MetadataDefinition[];
   onChanged: (property: PropertyDetail) => void | Promise<void>;
   onClose: () => void;
+  returnToMap?: boolean;
+  onRestoreFocus?: () => void;
 }
 
 type Tab =
@@ -38,8 +40,11 @@ export function PropertyEditor({
   definitions,
   onChanged,
   onClose,
+  returnToMap = false,
+  onRestoreFocus,
 }: PropertyEditorProps) {
   const [tab, setTab] = useState<Tab>("summary");
+  const closeLabel = returnToMap ? "Retour à la carte" : "Fermer";
   const tabsId = useId();
   const items: Array<TabItem<Tab>> = [
     { id: "summary", label: "Synthèse" },
@@ -54,8 +59,11 @@ export function PropertyEditor({
       labelledBy="property-editor-title"
       onClose={onClose}
       className="property-editor"
+      restoreFocus={onRestoreFocus}
     >
-      <header className="modal-header">
+      <header
+        className={`modal-header${returnToMap ? " map-editor-header" : ""}`}
+      >
         <div>
           <h2 id="property-editor-title">{property.address_label}</h2>
           <StatusBadge
@@ -72,11 +80,11 @@ export function PropertyEditor({
         </div>
         <button
           type="button"
-          className="icon-button"
+          className={returnToMap ? "editor-back-button" : "icon-button"}
           onClick={onClose}
-          aria-label="Fermer"
+          aria-label={closeLabel}
         >
-          ×
+          {returnToMap ? "← Retour à la carte" : "×"}
         </button>
       </header>
       <Tabs
