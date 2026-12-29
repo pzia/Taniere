@@ -2,7 +2,7 @@
 
 Application web mono-utilisateur, adaptive et installable pour rechercher des biens immobiliers à Paris, les comparer et suivre leurs temps de trajet. React/TypeScript/Vite/Leaflet côté client ; Worker Cloudflare, D1, Queues et Durable Object côté serveur ; serveur MCP Streamable HTTP pour Vibe.
 
-La [spécification initiale](docs/specifications/recherche-immobiliere-paris.md) est conservée comme archive historique 0.7. Le contrat applicable est API/docs 1.13.0 : l’[addendum du 28 décembre 2026](docs/specifications/addendum-2026-12-28.md) consolide les chambres incertaines, les valeurs sourcées, le salon, les doublons, le compte initial, la mobilité PRIM Navitia et le déploiement local ; il prévaut en cas de contradiction. La [procédure de déploiement](docs/deployment.md) décrit les commandes à exécuter depuis le poste utilisateur.
+La [spécification initiale](docs/specifications/recherche-immobiliere-paris.md) est conservée comme archive historique 0.7. Le contrat applicable est API/docs 1.13.1 : l’[addendum du 28 décembre 2026](docs/specifications/addendum-2026-12-28.md) consolide les chambres incertaines, les valeurs sourcées, le salon, les doublons, le compte initial, la mobilité PRIM Navitia et le déploiement local ; il prévaut en cas de contradiction. La [procédure de déploiement](docs/deployment.md) décrit les commandes à exécuter depuis le poste utilisateur.
 
 ## Fonctionnalités
 

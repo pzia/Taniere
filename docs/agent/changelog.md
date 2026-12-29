@@ -1,5 +1,10 @@
 # Journal des changements du guide
 
+## docs 1.13.1 — API 1.13.1 — 2026-12-29
+
+- Corrige l’échec DVF avant réseau causé par `redirect: "error"` avec la date de compatibilité `2026-08-06` : le flag Cloudflare `fetch_redirect_error` est maintenant explicite dans Wrangler pour dev, preprod et production.
+- Le runtime `workerd 2026-12-17` reproduit le `TypeError` sans le flag et valide sa disparition avec le flag. Les redirections restent refusées, sans changement du client DVF, du CSV, du scoring ou des contrats REST/MCP.
+
 ## docs 1.13.0 — API 1.13.0 — 2026-12-29
 
 - Les comparables DVF utilisent désormais l’export CSV officiel TabularAPI au lieu de l’export JSON. À filtres identiques sur la requête de diagnostic par défaut, le CSV reste sous la limite de 8 Mo alors que le JSON la dépassait ; les filtres, le scoring et les contrats REST/MCP sont inchangés.
