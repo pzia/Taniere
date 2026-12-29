@@ -179,6 +179,61 @@ describe("synthèse et résumé de marqueur", () => {
     expect(markup).not.toContain("0 chambre");
   });
 
+  it("compacte la prévisualisation mobile et revient à la carte sans perdre le contexte", async () => {
+    const property = propertyDetail();
+    const markup = renderToStaticMarkup(
+      createElement(PropertyMapSummary, {
+        property,
+        onOpen: () => undefined,
+      }),
+    );
+    expect(markup).toContain("map-summary-primary");
+    expect(markup).toContain("map-summary-secondary");
+    expect(markup).toContain("map-summary-open-full");
+    expect(markup).toContain("map-summary-open-compact");
+    expect(markup).toContain("Ouvrir et modifier");
+    expect(markup).toContain("Voir la fiche");
+    expect(markup).not.toContain("NOTE_UTILISATEUR_PRIVEE");
+    expect(markup).not.toContain("NOTE_AGENT_PRIVEE");
+    expect(markup).not.toContain("COMMENTAIRE_PRIVE");
+
+    const editor = renderToStaticMarkup(
+      createElement(PropertyEditor, {
+        property,
+        statuses,
+        definitions: [],
+        onChanged: () => undefined,
+        onClose: () => undefined,
+        returnToMap: true,
+      }),
+    );
+    expect(editor).toContain("map-editor-header");
+    expect(editor).toContain("← Retour à la carte");
+    expect(editor).toContain('aria-label="Retour à la carte"');
+
+    const [css, app, map] = await Promise.all([
+      readFile(new URL("../src/styles.css", import.meta.url), "utf8"),
+      readFile(new URL("../src/App.tsx", import.meta.url), "utf8"),
+      readFile(
+        new URL("../src/components/PropertyMap.tsx", import.meta.url),
+        "utf8",
+      ),
+    ]);
+    expect(css).toMatch(
+      /\.map-summary-secondary,\s*\.map-summary-open-full\s*\{[^}]*display: none/s,
+    );
+    expect(css).toMatch(
+      /\.leaflet-popup-content-wrapper\s*\{[^}]*max-height: 45dvh/s,
+    );
+    expect(css).toContain("-webkit-line-clamp: 2");
+    expect(css).toMatch(/\.modal\.property-editor\s*\{[^}]*height: 96dvh/s);
+    expect(app).toContain("const openMapProperty = useCallback");
+    expect(app).toContain("onOpen={openMapProperty}");
+    expect(app).toContain("returnToMap={returnToMap}");
+    expect(map).toContain("autoPan: false");
+    expect(map).toContain("element.dataset.propertyId = property.id");
+  });
+
   it("prévoit un repli pour URL invalide ou échec de chargement", () => {
     const invalid = { ...photo, url: "javascript:alert(1)" };
     expect(coverPhotoState(null, null)).toBe("missing");

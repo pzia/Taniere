@@ -70,6 +70,7 @@ export function App() {
   const [jobs, setJobs] = useState<TravelJob[]>([]);
   const [filters, setFilters] = useState<PropertyFilters>(DEFAULT_FILTERS);
   const [selected, setSelected] = useState<PropertyDetail | null>(null);
+  const [returnToMap, setReturnToMap] = useState(false);
   const [activePropertyId, setActivePropertyId] = useState<string | null>(null);
   const [mobileViewport, setMobileViewport] = useState(isMobileViewport);
   const [view, setView] = useState<ViewMode>(
@@ -170,6 +171,7 @@ export function App() {
       setAllProperties([]);
       setAllPropertiesLoaded(false);
       setSelected(null);
+      setReturnToMap(false);
       setActivePropertyId(null);
       setDestinations([]);
       setSavedFilters([]);
@@ -208,17 +210,37 @@ export function App() {
     setActivePropertyId(id);
   }, []);
 
-  const openProperty = useCallback(async (id: string) => {
+  const openProperty = useCallback(async (id: string, fromMap = false) => {
     setError("");
     try {
       const result = await api<{ property: PropertyDetail }>(
         `/api/properties/${id}`,
       );
+      setReturnToMap(fromMap);
       setSelected(result.property);
     } catch (caught) {
       setError(errorMessage(caught));
     }
   }, []);
+
+  const openMapProperty = useCallback(
+    (id: string) => {
+      void openProperty(id, true);
+    },
+    [openProperty],
+  );
+
+  const closeProperty = useCallback(() => {
+    setSelected(null);
+    setReturnToMap(false);
+  }, []);
+
+  const restoreMapFocus = useCallback(() => {
+    const marker = Array.from(
+      document.querySelectorAll<HTMLElement>(".property-marker"),
+    ).find((element) => element.dataset.propertyId === activePropertyId);
+    marker?.focus();
+  }, [activePropertyId]);
 
   useEffect(() => {
     if (!authenticated || !allPropertiesLoaded || permalinkHandled.current)
@@ -331,6 +353,7 @@ export function App() {
       setAllProperties([]);
       setAllPropertiesLoaded(false);
       setSelected(null);
+      setReturnToMap(false);
       setActivePropertyId(null);
       setStatuses([]);
       setDefinitions([]);
@@ -587,7 +610,7 @@ export function App() {
                   statuses={statuses}
                   selectedId={activePropertyId}
                   onSelect={selectProperty}
-                  onOpen={openProperty}
+                  onOpen={openMapProperty}
                 />
               )}
             </div>
@@ -615,6 +638,7 @@ export function App() {
               onCancel={() => setShowCreate(false)}
               onSaved={async (property) => {
                 setShowCreate(false);
+                setReturnToMap(false);
                 setSelected(property);
                 await Promise.all([
                   loadProperties(filters),
@@ -633,7 +657,9 @@ export function App() {
           statuses={statuses}
           definitions={definitions}
           onChanged={propertyChanged}
-          onClose={() => setSelected(null)}
+          onClose={closeProperty}
+          returnToMap={returnToMap}
+          onRestoreFocus={returnToMap ? restoreMapFocus : undefined}
         />
       )}
       {showExport && (

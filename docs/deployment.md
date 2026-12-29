@@ -123,6 +123,14 @@ La version API/docs 1.11.0 ajoute l’outil MCP en lecture seule `list_listing_s
 
 Après déploiement, appeler `tools/list` avec le secret MCP utilisateur puis `tools/call` sur `list_listing_source_domains` avec `{}` et avec `{"include_candidates":true}`. Vérifier que les domaines d’une fiche de test apparaissent, qu’un domaine inconnu est marqué `origin="taniere"`, que `share.google` reste exclu et qu’aucune URL de fiche n’apparaît dans la réponse. L’agent polyvalent utilisera ensuite ses propres outils de recherche ; sa recette et le respect des conditions des sites restent externes à Taniere.
 
+### Prévisualisation mobile de la carte
+
+Sur les écrans de 720 px ou moins, la popup de marqueur est limitée à 45 % de la hauteur dynamique de l’écran. Elle conserve uniquement l’adresse sur deux lignes, le statut, le prix, la surface et l’action visible « Voir la fiche ». Le résumé enrichi reste affiché sur grand écran et dans la fiche existante, sans notes utilisateur, notes agent ou commentaires dans la prévisualisation.
+
+« Voir la fiche » ouvre la même `PropertyEditor` que la liste, sur son onglet Synthèse, dans une feuille mobile de 96 % de la hauteur. « Retour à la carte », la croix ou Échap ferment sans changer les filtres, la sélection, le centre ou le zoom. Le focus revient au bouton déclencheur s’il est encore connecté et focalisable, sinon au marqueur portant le même `data-property-id`.
+
+Après déploiement, recetter sur smartphone réel l’ouverture au tactile et au clavier, la part de carte visible, le bouton de retour, Échap avec clavier externe, la restauration du focus après une modification qui recrée les marqueurs, ainsi que la conservation du centre, du zoom et des filtres. Vérifier aussi les valeurs inconnues et l’absence de notes dans la popup. Cette recette reste requise pour clore #67 ; les tests automatisés ne prétendent pas la remplacer.
+
 ### Détection des photos d’annonces
 
 La version API/docs 1.8.0 ajoute la détection à la demande des URL de photos dans le HTML public d’une annonce, depuis la fiche du bien ou via MCP. Une blacklist intégrée bloque les destinations locales, privées, de métadonnées et sensibles ; HTTPS, les redirections, les timeouts et les tailles de réponse sont contrôlés. Pour ajouter des domaines à bloquer, renseigner `LISTING_PHOTO_BLOCKED_DOMAINS` dans `wrangler.jsonc` avec une liste séparée par des virgules, puis committer et déployer : `wrangler.local.jsonc` est régénéré depuis ce fichier. Une valeur vide conserve la blacklist intégrée ; il n’existe pas de whitelist.

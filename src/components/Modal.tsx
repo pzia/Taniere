@@ -16,6 +16,15 @@ interface ModalProps {
   onClose: () => void;
   children: ReactNode;
   className?: string;
+  restoreFocus?: () => void;
+}
+
+export function restoreModalFocus(
+  trigger: HTMLElement | null,
+  fallback?: () => void,
+): void {
+  if (trigger?.isConnected && trigger.tabIndex >= 0) trigger.focus();
+  else fallback?.();
 }
 
 export function Modal({
@@ -23,10 +32,13 @@ export function Modal({
   onClose,
   children,
   className = "",
+  restoreFocus,
 }: ModalProps) {
   const dialogRef = useRef<HTMLElement | null>(null);
   const closeRef = useRef(onClose);
+  const restoreFocusRef = useRef(restoreFocus);
   closeRef.current = onClose;
+  restoreFocusRef.current = restoreFocus;
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -58,7 +70,7 @@ export function Modal({
       body.style.width = previous.width;
       body.style.overflow = previous.overflow;
       window.scrollTo(0, scrollY);
-      trigger?.focus();
+      restoreModalFocus(trigger, restoreFocusRef.current);
     };
   }, []);
 
