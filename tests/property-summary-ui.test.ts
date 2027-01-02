@@ -106,7 +106,9 @@ describe("synthèse et résumé de marqueur", () => {
     expect(markup).toContain("NOTE_UTILISATEUR_PRIVEE");
     expect(markup).toContain("Enregistrer le statut");
     expect(markup).toContain("Enregistrer les notes");
-    expect(markup).toContain("Définir la photo significative");
+    expect(markup).toContain("Photos (1)");
+    expect(markup).toContain("onglet « Photos »");
+    expect(markup).not.toContain("Définir la photo significative");
     expect(markup).toContain('loading="lazy"');
     expect(markup).toContain('referrerPolicy="no-referrer"');
     expect(markup).not.toContain("Métadonnées typées");

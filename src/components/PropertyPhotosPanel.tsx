@@ -19,12 +19,14 @@ export function PropertyPhotosPanel({
     caption: "",
     position: "0",
   });
-  const [busy, setBusy] = useState(false);
+  const [photoId, setPhotoId] = useState(property.cover_photo?.id ?? "");
+  const [busy, setBusy] = useState<"add" | "cover" | null>(null);
   const [error, setError] = useState("");
+  const cover = property.photos.find((photo) => photo.id === photoId) ?? null;
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    setBusy(true);
+    setBusy("add");
     setError("");
     try {
       const result = await api<{ property: PropertyDetail }>(
@@ -45,22 +47,44 @@ export function PropertyPhotosPanel({
     } catch (caught) {
       setError(errorMessage(caught));
     } finally {
-      setBusy(false);
+      setBusy(null);
+    }
+  };
+
+  const selectCover = async (event: FormEvent) => {
+    event.preventDefault();
+    setBusy("cover");
+    setError("");
+    try {
+      const result = await api<{ property: PropertyDetail }>(
+        `/api/properties/${property.id}/photo-selection`,
+        {
+          method: "PATCH",
+          body: { photo_id: photoId, version: property.version },
+        },
+      );
+      await onChanged(result.property);
+    } catch (caught) {
+      setError(errorMessage(caught));
+    } finally {
+      setBusy(null);
     }
   };
 
   return (
     <section className="stack-form">
       <div>
-        <h3>Photos explicitement associées</h3>
+        <h3>Gestion des photos</h3>
         <p className="muted">
-          Ajoutez une URL HTTPS ou détectez des candidates après un clic
-          explicite. Le texte alternatif et l’annonce source restent
-          consultables dans l’application authentifiée, sans copie publique.
+          Ajoutez une URL HTTPS ou détectez les candidates de toutes les
+          annonces après un clic explicite. Le texte alternatif et l’annonce
+          source restent consultables dans l’application authentifiée, sans
+          copie publique.
         </p>
       </div>
       <ListingPhotoDetectionPanel property={property} onChanged={onChanged} />
       <form onSubmit={submit} className="stack-form">
+        <h3>Ajouter une photo manuellement</h3>
         <div className="form-grid">
           <label>
             Annonce source
@@ -122,34 +146,80 @@ export function PropertyPhotosPanel({
             />
           </label>
         </div>
-        <button type="submit" className="primary" disabled={busy}>
-          Associer cette photo
+        <button type="submit" className="primary" disabled={busy !== null}>
+          {busy === "add" ? "Association en cours…" : "Associer cette photo"}
         </button>
       </form>
-      <div className="card-list">
-        {property.photos.map((photo) => {
-          const listing = property.urls.find((url) => url.id === photo.url_id);
-          return (
-            <article key={photo.id} className="card compact">
-              <a href={photo.url} target="_blank" rel="noreferrer nofollow">
-                {photo.caption ?? "Photo sans texte alternatif"}
-              </a>
-              <p className="muted">
-                Position {photo.position} · Ajoutée le{" "}
-                {new Date(photo.created_at).toLocaleString("fr-FR")}
-                {listing ? ` · Annonce : ${listing.url}` : ""}
-              </p>
-              <details className="technical-details">
-                <summary>Référence technique</summary>
-                <p>Photo {photo.id}</p>
-              </details>
-            </article>
-          );
-        })}
-        {property.photos.length === 0 && (
-          <p>Aucune photo associée pour ce bien.</p>
+      <section className="stack-form">
+        <h3>Photos associées ({property.photos.length})</h3>
+        <div className="card-list">
+          {property.photos.map((photo) => {
+            const listing = property.urls.find(
+              (url) => url.id === photo.url_id,
+            );
+            return (
+              <article key={photo.id} className="card compact">
+                <a href={photo.url} target="_blank" rel="noreferrer nofollow">
+                  {photo.caption ?? "Photo sans texte alternatif"}
+                </a>
+                <p className="muted">
+                  Position {photo.position} · Ajoutée le{" "}
+                  {new Date(photo.created_at).toLocaleString("fr-FR")}
+                  {listing ? ` · Annonce : ${listing.url}` : ""}
+                </p>
+                <details className="technical-details">
+                  <summary>Référence technique</summary>
+                  <p>Photo {photo.id}</p>
+                </details>
+              </article>
+            );
+          })}
+          {property.photos.length === 0 && (
+            <p>Aucune photo associée pour ce bien.</p>
+          )}
+        </div>
+      </section>
+      <form onSubmit={selectCover} className="card stack-form">
+        <h3>Photo significative</h3>
+        <p className="muted">
+          Choisissez une photo déjà associée. Aucun scraping ni copie publique
+          n’est effectué.
+        </p>
+        <label>
+          Photo à mettre en avant
+          <select
+            required
+            value={photoId}
+            disabled={property.photos.length === 0 || busy !== null}
+            onChange={(event) => setPhotoId(event.target.value)}
+          >
+            {property.photos.length === 0 && (
+              <option value="">Aucune photo associée</option>
+            )}
+            {property.photos.map((photo) => (
+              <option key={photo.id} value={photo.id}>
+                {photo.caption} · position {photo.position}
+              </option>
+            ))}
+          </select>
+        </label>
+        {cover && (
+          <p className="muted">
+            Texte alternatif : {cover.caption} · Référence : {cover.id}
+          </p>
         )}
-      </div>
+        <button
+          type="submit"
+          className="primary"
+          disabled={
+            busy !== null || !photoId || photoId === property.cover_photo?.id
+          }
+        >
+          {busy === "cover"
+            ? "Enregistrement…"
+            : "Définir la photo significative"}
+        </button>
+      </form>
       {error && (
         <p className="error" role="alert">
           {error}

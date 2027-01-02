@@ -4,7 +4,6 @@ import { api, errorMessage } from "../api";
 import { syntheticDescription } from "../shared/property-summary";
 import type { PropertyDetail, Status } from "../shared/types";
 import { CoverPhoto } from "./CoverPhoto";
-import { PropertyPhotosPanel } from "./PropertyPhotosPanel";
 import { StatusBadge } from "./StatusBadge";
 
 export function PropertySummary({
@@ -18,38 +17,27 @@ export function PropertySummary({
 }) {
   const [status, setStatus] = useState(property.status_code);
   const [notes, setNotes] = useState(property.user_notes);
-  const [photoId, setPhotoId] = useState(property.cover_photo?.id ?? "");
-  const [busy, setBusy] = useState<"status" | "notes" | "photo" | null>(null);
+  const [busy, setBusy] = useState<"status" | "notes" | null>(null);
   const [error, setError] = useState("");
-  const cover = property.photos.find((photo) => photo.id === photoId) ?? null;
   const coverListing = property.urls.find(
     (url) => url.id === property.cover_photo?.url_id,
   );
 
-  const save = async (kind: "status" | "notes" | "photo", event: FormEvent) => {
+  const save = async (kind: "status" | "notes", event: FormEvent) => {
     event.preventDefault();
     setBusy(kind);
     setError("");
     try {
-      const result =
-        kind === "photo"
-          ? await api<{ property: PropertyDetail }>(
-              `/api/properties/${property.id}/photo-selection`,
-              {
-                method: "PATCH",
-                body: { photo_id: photoId, version: property.version },
-              },
-            )
-          : await api<{ property: PropertyDetail }>(
-              `/api/properties/${property.id}`,
-              {
-                method: "PATCH",
-                body:
-                  kind === "status"
-                    ? { status_code: status, version: property.version }
-                    : { user_notes: notes, version: property.version },
-              },
-            );
+      const result = await api<{ property: PropertyDetail }>(
+        `/api/properties/${property.id}`,
+        {
+          method: "PATCH",
+          body:
+            kind === "status"
+              ? { status_code: status, version: property.version }
+              : { user_notes: notes, version: property.version },
+        },
+      );
       await onChanged(result.property);
     } catch (caught) {
       setError(errorMessage(caught));
@@ -97,6 +85,10 @@ export function PropertySummary({
               )}
             </p>
           )}
+          <p className="muted">
+            La collecte et la gestion des photos sont disponibles dans l’onglet
+            « Photos ».
+          </p>
         </div>
       </section>
 
@@ -160,59 +152,11 @@ export function PropertySummary({
         </form>
       </div>
 
-      <form
-        className="card stack-form"
-        onSubmit={(event) => void save("photo", event)}
-      >
-        <h3>Photo significative</h3>
-        <p className="muted">
-          Choisissez une photo déjà associée. Aucun scraping ni copie publique
-          n’est effectué.
-        </p>
-        <label>
-          Photo à mettre en avant
-          <select
-            required
-            value={photoId}
-            disabled={property.photos.length === 0}
-            onChange={(event) => setPhotoId(event.target.value)}
-          >
-            {property.photos.length === 0 && (
-              <option value="">Aucune photo associée</option>
-            )}
-            {property.photos.map((photo) => (
-              <option key={photo.id} value={photo.id}>
-                {photo.caption} · position {photo.position}
-              </option>
-            ))}
-          </select>
-        </label>
-        {cover && (
-          <p className="muted">
-            Texte alternatif : {cover.caption} · Référence : {cover.id}
-          </p>
-        )}
-        <button
-          type="submit"
-          className="primary"
-          disabled={
-            busy !== null || !photoId || photoId === property.cover_photo?.id
-          }
-        >
-          Définir la photo significative
-        </button>
-      </form>
-
       {error && (
         <p className="error" role="alert">
           {error}
         </p>
       )}
-
-      <details className="technical-details">
-        <summary>Gérer les photos des annonces</summary>
-        <PropertyPhotosPanel property={property} onChanged={onChanged} />
-      </details>
     </div>
   );
 }

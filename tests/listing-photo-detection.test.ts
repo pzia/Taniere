@@ -468,8 +468,11 @@ describe("interfaces UI et MCP de détection", () => {
         onChanged: () => undefined,
       }),
     );
-    expect(markup).toContain("Détecter les photos de l’annonce");
-    expect(markup).toContain("URL HTTPS de la page");
+    expect(markup).toContain("Détecter les photos de toutes les annonces (1)");
+    expect(markup).toContain("Toutes les annonces associées (1)");
+    expect(markup).toContain("Nombre maximal d’URL par annonce");
+    expect(markup).not.toContain("URL HTTPS de la page");
+    expect(markup).not.toContain("Tout sélectionner");
     expect(markup).not.toContain("<img");
   });
 });
