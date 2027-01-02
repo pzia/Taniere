@@ -80,25 +80,6 @@ describe("scripts de déploiement local", () => {
     expect(result.status, result.stderr).toBe(0);
   });
 
-  it("active fetch_redirect_error pour DVF dans chaque environnement", () => {
-    const library = pathToFileURL(
-      path.join(root, "scripts", "deploy-lib.mjs"),
-    ).href;
-    const program = `
-      import { loadTrackedConfig } from ${JSON.stringify(library)};
-      const config = loadTrackedConfig();
-      for (const environment of [null, "preprod", "production"]) {
-        const override = environment ? config.env[environment].compatibility_flags : null;
-        const flags = override ?? config.compatibility_flags;
-        if (!Array.isArray(flags) || !flags.includes("fetch_redirect_error")) {
-          throw new Error("fetch_redirect_error absent pour " + (environment ?? "dev"));
-        }
-      }
-    `;
-    const result = node(["--input-type=module", "--eval", program]);
-    expect(result.status, result.stderr).toBe(0);
-  });
-
   it.skipIf(process.platform === "win32")(
     "exporte D1 vers un fichier local protégé sans commande R2",
     () => {

@@ -43,7 +43,15 @@ let service: DvfComparableService;
 let calls: string[];
 let currentTime: string;
 let delivery: string;
-let mode: "ok" | "quota" | "timeout" | "network" | "http" | "invalid" | "lock";
+let mode:
+  | "ok"
+  | "quota"
+  | "timeout"
+  | "network"
+  | "http"
+  | "redirect"
+  | "invalid"
+  | "lock";
 let releaseLock: (() => void) | null;
 
 beforeEach(async () => {
@@ -79,10 +87,22 @@ beforeEach(async () => {
   delivery = DVF_TEST_DELIVERY;
   mode = "ok";
   releaseLock = null;
-  const fetcher = async (input: RequestInfo | URL): Promise<Response> => {
+  const fetcher = async (
+    input: RequestInfo | URL,
+    init?: RequestInit,
+  ): Promise<Response> => {
     const url = String(input);
     calls.push(url);
+    if (init?.redirect !== "manual") {
+      throw new TypeError("Unsupported redirect mode");
+    }
     if (url === datasetUrl) {
+      if (mode === "redirect") {
+        return new Response(null, {
+          status: 302,
+          headers: { Location: "https://example.com/suite?latitude=1.23" },
+        });
+      }
       if (mode === "quota") {
         return new Response("quota", {
           status: 429,
@@ -90,7 +110,11 @@ beforeEach(async () => {
         });
       }
       if (mode === "timeout") throw new DOMException("Aborted", "AbortError");
-      if (mode === "network") throw new TypeError("fetch failed");
+      if (mode === "network") {
+        throw new TypeError(
+          "TLS certificate validation failed for https://www.data.gouv.fr/api/1/datasets/5cc1b94a634f4165e96436c1/?latitude=1.23&longitude=4.56",
+        );
+      }
       if (mode === "http") return new Response("interdit", { status: 403 });
       if (mode === "invalid") return new Response("not-json", { status: 200 });
       return Response.json({
@@ -334,6 +358,8 @@ describe("service de comparables DVF et caches D1", () => {
       details: {
         hostname: "www.data.gouv.fr",
         error_name: "TypeError",
+        error_message:
+          "TLS certificate validation failed for https://www.data.gouv.fr/api/1/datasets/5cc1b94a634f4165e96436c1/",
       },
     });
     mode = "http";
@@ -342,6 +368,17 @@ describe("service de comparables DVF et caches D1", () => {
       code: "dvf_source_unavailable",
       message: "La source DVF a répondu HTTP 403",
       details: { hostname: "www.data.gouv.fr", status: 403 },
+    });
+    mode = "redirect";
+    await expect(service.get(input())).rejects.toMatchObject({
+      status: 502,
+      code: "dvf_invalid_redirect",
+      message: "La source DVF a répondu par une redirection refusée",
+      details: {
+        hostname: "www.data.gouv.fr",
+        status: 302,
+        location_hostname: "example.com",
+      },
     });
     mode = "invalid";
     await expect(service.get(input())).rejects.toMatchObject({

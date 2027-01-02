@@ -547,6 +547,30 @@ function chunkRows(rows: DvfRawRow[]): string[] {
   return chunks;
 }
 
+function sanitizedFetchErrorMessage(error: unknown): string {
+  const message = error instanceof Error ? error.message : String(error);
+  return (message || "UnknownError")
+    .replace(/https?:\/\/[^\s"'<>]+/gi, (candidate) => {
+      try {
+        const parsed = new URL(candidate);
+        return `${parsed.origin}${parsed.pathname}`;
+      } catch {
+        return "[URL masquée]";
+      }
+    })
+    .slice(0, 500);
+}
+
+function redirectHostname(response: Response, base: URL): string | null {
+  const location = response.headers.get("Location");
+  if (!location) return null;
+  try {
+    return new URL(location, base).hostname;
+  } catch {
+    return null;
+  }
+}
+
 export class DvfComparableService {
   private readonly fetchImpl: typeof fetch;
   private readonly now: () => Date;
@@ -1232,7 +1256,7 @@ export class DvfComparableService {
       response = await this.fetchImpl(url, {
         method: "GET",
         headers: { Accept: accept },
-        redirect: "error",
+        redirect: "manual",
         signal: AbortSignal.timeout(this.timeoutMs),
       });
     } catch (error) {
@@ -1249,6 +1273,22 @@ export class DvfComparableService {
         {
           hostname: url.hostname,
           error_name: error instanceof Error ? error.name : "UnknownError",
+          error_message: sanitizedFetchErrorMessage(error),
+        },
+      );
+    }
+    if (
+      response.type === "opaqueredirect" ||
+      [301, 302, 303, 307, 308].includes(response.status)
+    ) {
+      throw new DomainError(
+        502,
+        "dvf_invalid_redirect",
+        "La source DVF a répondu par une redirection refusée",
+        {
+          hostname: url.hostname,
+          status: response.status || null,
+          location_hostname: redirectHostname(response, url),
         },
       );
     }
