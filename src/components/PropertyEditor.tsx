@@ -16,6 +16,7 @@ import { LocationPanel } from "./LocationPanel";
 import { MergePanel } from "./MergePanel";
 import { Modal } from "./Modal";
 import { PropertyCoreForm } from "./PropertyCoreForm";
+import { PropertyPhotosPanel } from "./PropertyPhotosPanel";
 import { PropertySummary } from "./PropertySummary";
 import { StatusBadge } from "./StatusBadge";
 import { Tabs, tabId, tabPanelId } from "./Tabs";
@@ -32,7 +33,13 @@ interface PropertyEditorProps {
 }
 
 type Tab =
-  "summary" | "general" | "listings" | "location" | "comparables" | "merges";
+  | "summary"
+  | "general"
+  | "listings"
+  | "photos"
+  | "location"
+  | "comparables"
+  | "merges";
 
 export function PropertyEditor({
   property,
@@ -50,6 +57,7 @@ export function PropertyEditor({
     { id: "summary", label: "Synthèse" },
     { id: "general", label: "Détails techniques" },
     { id: "listings", label: `Annonces (${property.urls.length})` },
+    { id: "photos", label: `Photos (${property.photos.length})` },
     { id: "location", label: `Localisation (${property.locations.length})` },
     { id: "comparables", label: "Comparables" },
     { id: "merges", label: `Doublons (${property.merge_proposals.length})` },
@@ -133,6 +141,13 @@ export function PropertyEditor({
         {tab === "listings" && (
           <ListingPanel
             key={`listings-${property.version}`}
+            property={property}
+            onChanged={onChanged}
+          />
+        )}
+        {tab === "photos" && (
+          <PropertyPhotosPanel
+            key={`photos-${property.id}-${property.version}`}
             property={property}
             onChanged={onChanged}
           />

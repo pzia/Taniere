@@ -18,7 +18,7 @@ La [spécification initiale](docs/specifications/recherche-immobiliere-paris.md)
 - Localisation historique, rayon d’incertitude, scores déclaré/validé et propositions agent sans remplacement avant revue.
 - Enrichissement d’adresse idempotent avec preuves UUID, photos HTTPS et revue individuelle accepter/corriger/refuser.
 - Ajout de photo et choix de `cover_photo` via MCP après approbation, avec auteur tracée, idempotence et version optimiste, sans validation distante de l’image.
-- Détection à la demande des photos candidates dans le HTML d’une annonce via l’UI et le MCP, avec blacklist réseau, confirmation utilisateur et traçabilité, sans modification automatique du bien.
+- Détection à la demande des photos candidates dans le HTML des annonces via l’onglet UI dédié « Photos » — toutes les annonces associées, erreurs partielles, déduplication et « Tout sélectionner » — et via le MCP, avec blacklist réseau, confirmation utilisateur et traçabilité, sans modification automatique du bien.
 - Notes utilisateur et agent séparées, métadonnées typées, statuts et filtres sauvegardés dans D1.
 - Catalogue d’actions déclaratives personnalisé dans D1, propositions MCP idempotentes et revue utilisateur avant toute exécution allowlistée.
 - Création, modification et activation de définitions d’actions via propositions MCP relues dans l’UI, avec conflits de version, audit avant/après et exécuteur allowlisté non modifiable par l’agent.

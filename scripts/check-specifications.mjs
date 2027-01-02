@@ -90,6 +90,11 @@ const required = [
     "diagnostic réseau DVF dans l’addendum",
   ],
   [addendum, "dvf_invalid_redirect", "refus des redirections dans l’addendum"],
+  [
+    addendum,
+    "## 23. Collecte UI multi-annonces et onglet Photos",
+    "collecte UI multi-annonces dans l’addendum",
+  ],
   [addendum, "businessday_0800_fr", "contexte temporel dans l’addendum"],
   [addendum, "blacklist", "blacklist réseau dans l’addendum"],
   [addendum, "PRIM est le fournisseur unique", "mobilité PRIM dans l’addendum"],
