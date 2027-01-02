@@ -54,6 +54,8 @@ async function passwordHash(password: string): Promise<string> {
 }
 
 beforeEach(async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-12-28T12:00:00.000Z"));
   database = await createTestDatabase();
   env = testEnv(database.db, await passwordHash("mot-de-passe-test"));
   repository = new Repository(database.db);
@@ -132,6 +134,7 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
+  vi.useRealTimers();
   vi.unstubAllGlobals();
   await database?.dispose();
 });
